@@ -1,10 +1,8 @@
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import { getBackendPermission } from "@/lib/auth/roles";
 import { createTutorRequestSchema } from "@/lib/forms/schemas";
 import { validateForm } from "@/lib/forms/helpers";
-
-const prisma = new PrismaClient();
 
 export async function DELETE(req, { params }) {
   const response = await getBackendPermission("teacher");

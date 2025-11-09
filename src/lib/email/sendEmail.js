@@ -1,8 +1,6 @@
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 import crypto from "crypto";
 import { sendEmail } from "@/hooks/email/email";
-
-const prisma = new PrismaClient();
 
 function generateToken() {
   return crypto.randomBytes(32).toString("hex");

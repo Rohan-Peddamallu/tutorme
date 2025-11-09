@@ -2,7 +2,7 @@ import NextAuth from "next-auth";
 import Google from "next-auth/providers/google";
 
 import { PrismaAdapter } from "@auth/prisma-adapter";
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 
 const adminEmailList = [
   "popguy1029@gmail.com",
@@ -19,8 +19,6 @@ const teachersEmailList = [
   "anant.raj@franklinsabers.org",
   "ameenalmousa0@gmail.com",
   "rohan.peddamallu@franklinsabers.org",
-
-  ,
 ];
 const studentsEmailList = [
   "kanwarmehtab.ghuman@franklinsabers.org",
@@ -35,8 +33,6 @@ function getUserRole(email) {
 
   return "unauthorized";
 }
-
-const prisma = new PrismaClient();
 
 export const { auth, handlers, signIn, signOut } = NextAuth({
   adapter: PrismaAdapter(prisma),

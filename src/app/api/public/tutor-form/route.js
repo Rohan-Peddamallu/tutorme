@@ -1,9 +1,7 @@
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import { validateForm } from "@/lib/forms/helpers";
 import { createTutorSchemaReal } from "@/lib/forms/schemas";
-
-const prisma = new PrismaClient();
 
 export async function POST(req) {
   const data = await req.json();

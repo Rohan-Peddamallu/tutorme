@@ -1,4 +1,4 @@
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 import {
   tutorSubjectLine,
   studentSubjectLine,
@@ -9,8 +9,6 @@ import {
 import GetBestMatch from "./tutorPairSystem";
 import { sendEmail } from "@/hooks/email/email";
 import crypto from "crypto";
-
-const prisma = new PrismaClient();
 
 function generateToken() {
   return crypto.randomBytes(32).toString("hex");

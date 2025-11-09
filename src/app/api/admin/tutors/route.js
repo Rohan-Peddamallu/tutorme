@@ -1,10 +1,8 @@
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import { createTutorSchemaReal } from "@/lib/forms/schemas";
 import { validateForm } from "@/lib/forms/helpers";
 import { getBackendPermission } from "@/lib/auth/roles";
-
-const prisma = new PrismaClient();
 
 export async function POST(req) {
   const response = await getBackendPermission("admin");
