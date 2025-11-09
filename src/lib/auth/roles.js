@@ -80,6 +80,9 @@ export async function getFrontendPermission(app = "") {
 
 export function getApp(user) {
   console.log(user);
+  if (!user || !user.role) {
+    return "/unauthorized";
+  }
   if (user.role === "admin") {
     return "/admin/tutor-requests";
   } else if (user.role === "teacher") {

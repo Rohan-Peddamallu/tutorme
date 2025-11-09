@@ -37,6 +37,7 @@ function getUserRole(email) {
 export const { auth, handlers, signIn, signOut } = NextAuth({
   adapter: PrismaAdapter(prisma),
   secret: process.env.AUTH_SECRET,
+  trustHost: true,
   providers: [
     Google({
       clientId: process.env.AUTH_GOOGLE_ID,
@@ -45,7 +46,9 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
   ],
   callbacks: {
     session({ session, user }) {
-      session.user.role = user.role;
+      if (session?.user && user) {
+        session.user.role = user.role;
+      }
       return session;
     },
   },
