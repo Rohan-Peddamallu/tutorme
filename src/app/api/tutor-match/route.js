@@ -1,9 +1,7 @@
 import { NextResponse } from "next/server";
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 import { matchTutor, approveMatch, denyMatch } from "@/lib/logic/matchTutor";
 import crypto from "crypto";
-
-const prisma = new PrismaClient();
 
 function generateToken() {
   return crypto.randomBytes(32).toString("hex");

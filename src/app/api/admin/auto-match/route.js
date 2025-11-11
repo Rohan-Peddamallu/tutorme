@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
 import { matchTutor } from "@/lib/logic/matchTutor";
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 
-const prisma = new PrismaClient();
-
+// post
 export async function POST() {
   try {
     console.log("Triggering auto-match");
