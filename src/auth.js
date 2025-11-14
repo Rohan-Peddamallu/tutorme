@@ -24,6 +24,7 @@ const studentsEmailList = [
   "kanwarmehtab.ghuman@franklinsabers.org",
   "shamit.surana@franklinsabers.org",
   "mcdabg1236@gmail.com",
+  "rohan.peddamallu@franklinsabers.org",
 ];
 
 function getUserRole(email) {
@@ -48,9 +49,17 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
     session({ session, user }) {
       if (session?.user && user) {
         session.user.role = user.role;
-        console.log("Session callback - Setting role:", user.role, "for user:", user.email);
+        console.log(
+          "Session callback - Setting role:",
+          user.role,
+          "for user:",
+          user.email
+        );
       } else {
-        console.log("Session callback - Missing session or user", { hasSession: !!session, hasUser: !!user });
+        console.log("Session callback - Missing session or user", {
+          hasSession: !!session,
+          hasUser: !!user,
+        });
       }
       return session;
     },
