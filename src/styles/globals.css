@@ -2,7 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
-/* React Select Custom Styling */
+/* React Select Custom */
 .react-select-container .react-select__control {
   @apply border-gray-300 hover:border-gray-400;
   min-height: 40px;
