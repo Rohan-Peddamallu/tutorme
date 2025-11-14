@@ -20,15 +20,6 @@ const teachersEmailList = [
   "ameenalmousa0@gmail.com",
   "rohan.peddamallu@franklinsabers.org",
 ];
-const studentsEmailList = ["rohan.peddamallu@franklinsabers.org"];
-
-const studentsEmailList = [
-  "kanwarmehtab.ghuman@franklinsabers.org",
-  "shamit.surana@franklinsabers.org",
-  "mcdabg1236@gmail.com",
-  "rohan.peddamallu@franklinsabers.org",
-];
-
 
 function getUserRole(email) {
   if (adminEmailList.includes(email)) return "admin";
@@ -64,7 +55,6 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
           hasSession: !!session,
           hasUser: !!user,
         });
-
       }
       return session;
     },
