@@ -4,6 +4,7 @@ import Google from "next-auth/providers/google";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import { prisma } from "@/lib/prisma";
 
+// Admin List
 const adminEmailList = [
   "popguy1029@gmail.com",
   // "keith.decker@franklin.k12.wi.us",
