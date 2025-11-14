@@ -4,33 +4,36 @@ import { redirect } from "next/navigation";
 
 export async function getBackendPermission(app = "") {
   const response = await isLoggedIn();
-  if (!response.isValid)
+  if (!response.isValid) {
+    console.log("Backend permission check failed: Not logged in");
     return {
       isValid: false,
       error: NextResponse.json({ error: "Not logged in" }, { status: 401 }),
     };
+  }
   const user = response.user;
+  console.log("Backend permission check for app:", app, "User role:", user?.role);
 
   if (app === "admin") {
-    return user.role === "admin"
+    return user?.role === "admin"
       ? { isValid: true, user: user }
       : {
           isValid: false,
-          error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }),
+          error: NextResponse.json({ error: "Unauthorized - Admin only" }, { status: 401 }),
         };
   } else if (app === "teacher") {
-    return ["teacher", "admin"].includes(user.role)
+    return user?.role && ["teacher", "admin"].includes(user.role)
       ? { isValid: true, user: user }
       : {
           isValid: false,
-          error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }),
+          error: NextResponse.json({ error: "Unauthorized - Teacher only" }, { status: 401 }),
         };
   } else if (app === "student") {
-    return ["student", "admin"].includes(user.role)
+    return user?.role && ["student", "admin"].includes(user.role)
       ? { isValid: true, user: user }
       : {
           isValid: false,
-          error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }),
+          error: NextResponse.json({ error: "Unauthorized - Student only" }, { status: 401 }),
         };
   } else {
     return {
@@ -42,33 +45,36 @@ export async function getBackendPermission(app = "") {
 
 export async function getFrontendPermission(app = "") {
   const response = await isLoggedIn();
-  if (!response.isValid)
+  if (!response.isValid) {
+    console.log("Frontend permission check failed: Not logged in");
     return {
       isValid: false,
       error: redirect("/auth/login"),
     };
+  }
   const user = response.user;
+  console.log("Frontend permission check for app:", app, "User role:", user?.role);
 
   if (app === "admin") {
-    return user.role === "admin"
+    return user?.role === "admin"
       ? { isValid: true, user: user }
       : {
           isValid: false,
-          error: redirect("/auth/login"),
+          error: redirect("/unauthorized"),
         };
   } else if (app === "teacher") {
-    return ["teacher", "admin"].includes(user.role)
+    return user?.role && ["teacher", "admin"].includes(user.role)
       ? { isValid: true, user: user }
       : {
           isValid: false,
-          error: redirect("/auth/login"),
+          error: redirect("/unauthorized"),
         };
   } else if (app === "student") {
-    return ["student", "admin"].includes(user.role)
+    return user?.role && ["student", "admin"].includes(user.role)
       ? { isValid: true, user: user }
       : {
           isValid: false,
-          error: redirect("/auth/login"),
+          error: redirect("/unauthorized"),
         };
   } else {
     return {

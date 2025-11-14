@@ -48,6 +48,9 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
     session({ session, user }) {
       if (session?.user && user) {
         session.user.role = user.role;
+        console.log("Session callback - Setting role:", user.role, "for user:", user.email);
+      } else {
+        console.log("Session callback - Missing session or user", { hasSession: !!session, hasUser: !!user });
       }
       return session;
     },
