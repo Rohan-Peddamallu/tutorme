@@ -5,7 +5,6 @@ import { PrismaAdapter } from "@auth/prisma-adapter";
 import { prisma } from "@/lib/prisma";
 
 const adminEmailList = [
-  "popguy1029@gmail.com",
   // "keith.decker@franklin.k12.wi.us",
   "ghumankm@gmail.com",
   "heyanantraj@gmail.com",
@@ -19,6 +18,12 @@ const teachersEmailList = [
   "anant.raj@franklinsabers.org",
   "ameenalmousa0@gmail.com",
   "rohan.peddamallu@franklinsabers.org",
+];
+
+const studentsEmailList = [
+  "kanwarmehtab.ghuman@franklinsabers.org",
+  "shamit.surana@franklinsabers.org",
+  "mcdabg1236@gmail.com",
 ];
 
 function getUserRole(email) {
