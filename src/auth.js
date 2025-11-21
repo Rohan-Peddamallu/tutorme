@@ -20,7 +20,6 @@ const studentsEmailList = [
   "kanwarmehtab.ghuman@franklinsabers.org",
   "shamit.surana@franklinsabers.org",
   "mcdabg1236@gmail.com",
-  "rohan.peddamallu@franklinsabers.org",
 ];
 
 
@@ -58,7 +57,6 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
           hasSession: !!session,
           hasUser: !!user,
         });
-
       }
       return session;
     },
