@@ -68,6 +68,8 @@ const FormMultiSelectDropdown = ({
                   isDisabled={disabled}
                   className="react-select-container"
                   classNamePrefix="react-select"
+                  menuPortalTarget={typeof document !== 'undefined' ? document.body : null}
+                  menuPosition="fixed"
                 />
               )}
             />
