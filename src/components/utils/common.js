@@ -218,26 +218,16 @@ export const customStyles = {
     display: "flex",
     alignItems: "center",
     padding: "8px 12px",
+    width: "auto",
   }),
   menu: (provided) => ({
     ...provided,
-    maxHeight: "400px",
-    zIndex: 9999,
+    width: "auto", // This will make the menu as wide as the control
+    minWidth: "100%", // Ensures the menu is at least as wide as the control
   }),
   menuList: (provided) => ({
     ...provided,
-    maxHeight: "350px",
-    overflowY: "auto",
-    paddingTop: "4px",
-    paddingBottom: "4px",
-  }),
-  menuPortal: (provided) => ({
-    ...provided,
-    zIndex: 9999,
-  }),
-  control: (provided) => ({
-    ...provided,
-    minHeight: "42px",
+    width: "auto", // This will make the menu list as wide as the menu
   }),
 };
 
