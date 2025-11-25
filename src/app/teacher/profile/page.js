@@ -104,12 +104,6 @@ const TeacherProfile = () => {
             <h1 className="text-2xl font-semibold">
               {isFirstTime ? "Welcome! Set Up Your Profile" : "Teacher Profile"}
             </h1>
-            {isFirstTime && (
-              <p className="text-sm text-gray-600 mt-2">
-                Before you can access other features, please select the classes you teach. 
-                This helps us match students with the right tutors.
-              </p>
-            )}
           </CardHeader>
           <CardBody>
             <Form {...form}>
