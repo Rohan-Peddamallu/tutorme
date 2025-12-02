@@ -3,12 +3,14 @@
 import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { Spinner } from "@nextui-org/react";
+import { useToast } from "@/hooks/use-toast";
 
 const ProfileChecker = ({ children }) => {
   const [isChecking, setIsChecking] = useState(true);
   const [profileComplete, setProfileComplete] = useState(false);
   const router = useRouter();
   const pathname = usePathname();
+  const { toast } = useToast();
 
   useEffect(() => {
     checkProfile();
@@ -27,6 +29,11 @@ const ProfileChecker = ({ children }) => {
       if (response.ok) {
         const data = await response.json();
         if (!data.isProfileComplete) {
+          toast({
+            title: "Profile Incomplete",
+            description: "Please complete your profile by selecting the classes you teach before accessing other pages.",
+            variant: "destructive",
+          });
           router.push("/teacher/profile");
           return;
         }
