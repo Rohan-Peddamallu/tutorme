@@ -31,21 +31,34 @@ const TeacherProfile = () => {
   const { toast } = useToast();
 
   useEffect(() => {
+    // Force a refresh to ensure we have the latest data
+    router.refresh();
     fetchProfile();
   }, []);
 
-  const fetchProfile = async () => {
+  const fetchProfile = async (retryCount = 0) => {
     try {
-      const response = await fetch("/api/teacher/profile");
+      const response = await fetch("/api/teacher/profile", {
+        cache: 'no-store',
+      });
       if (response.ok) {
         const data = await response.json();
         if (data.classes) {
           form.setValue("classes", JSON.parse(data.classes));
         }
         setIsFirstTime(!data.isProfileComplete);
+      } else if (retryCount < 2) {
+        // Retry up to 2 times with a delay if the request fails
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        return fetchProfile(retryCount + 1);
       }
     } catch (err) {
       console.error("Error fetching profile:", err);
+      if (retryCount < 2) {
+        // Retry on error
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        return fetchProfile(retryCount + 1);
+      }
     } finally {
       setInitialLoading(false);
     }

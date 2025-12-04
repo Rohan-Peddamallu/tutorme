@@ -66,24 +66,47 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
   },
   events: {
     async signIn({ user, isNewUser }) {
-      // Only update the role if the user doesn't already have a role
-      if (!isNewUser) return;
-      user.role = getUserRole(user.email); // Implement this function based on your logic
-
-      // Persist the role in the database
-      await prisma.user.update({
-        where: { email: user.email },
-        data: { role: user.role },
-      });
-
-      if (user.role == "teacher" || user.role == "admin") {
-        let teacher = await prisma.teacher.findUnique({
-          where: { userId: user.id },
+      try {
+        // Always check and update role, not just for new users
+        const currentUser = await prisma.user.findUnique({
+          where: { email: user.email },
         });
 
-        if (!teacher) {
-          teacher = await prisma.teacher.create({ data: { userId: user.id } });
+        const determinedRole = getUserRole(user.email);
+
+        // Update role if it's different or user is new
+        if (
+          !currentUser?.role ||
+          currentUser.role !== determinedRole ||
+          isNewUser
+        ) {
+          await prisma.user.update({
+            where: { email: user.email },
+            data: { role: determinedRole },
+          });
+          user.role = determinedRole;
+        } else {
+          user.role = currentUser.role;
         }
+
+        // Create teacher record for teachers and admins
+        if (user.role === "teacher" || user.role === "admin") {
+          const teacher = await prisma.teacher.findUnique({
+            where: { userId: user.id },
+          });
+
+          if (!teacher) {
+            await prisma.teacher.create({
+              data: {
+                userId: user.id,
+                isProfileComplete: false,
+              },
+            });
+            console.log("Created teacher record for user:", user.email);
+          }
+        }
+      } catch (error) {
+        console.error("Error in signIn event:", error);
       }
       return;
     },
