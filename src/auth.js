@@ -4,19 +4,15 @@ import Google from "next-auth/providers/google";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import { prisma } from "@/lib/prisma";
 
+// Admin List
 const adminEmailList = [
   // "keith.decker@franklin.k12.wi.us",
   "ghumankm@gmail.com",
-  "heyanantraj@gmail.com",
-  "ameen.almousa@franklinsabers.org",
   "rohanpeddamallu@gmail.com",
 ];
 
 const teachersEmailList = [
-  "shamit.surana@gmail.com",
   "kanwarmehtab.ghuman@franklinsabers.org",
-  "anant.raj@franklinsabers.org",
-  "ameenalmousa0@gmail.com",
   "rohan.peddamallu@franklinsabers.org",
 ];
 
@@ -25,6 +21,7 @@ const studentsEmailList = [
   "shamit.surana@franklinsabers.org",
   "mcdabg1236@gmail.com",
 ];
+
 
 function getUserRole(email) {
   if (adminEmailList.includes(email)) return "admin";
