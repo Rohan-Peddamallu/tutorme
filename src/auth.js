@@ -22,7 +22,6 @@ const studentsEmailList = [
   "mcdabg1236@gmail.com",
 ];
 
-
 function getUserRole(email) {
   if (adminEmailList.includes(email)) return "admin";
   if (email.endsWith("franklin.k12.wi.us")) return "teacher";
@@ -39,9 +38,56 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
     Google({
       clientId: process.env.AUTH_GOOGLE_ID,
       clientSecret: process.env.AUTH_GOOGLE_SECRET,
+      authorization: {
+        params: {
+          scope: [
+            "openid",
+            "email",
+            "profile",
+            "https://www.googleapis.com/auth/classroom.courses.readonly",
+            "https://www.googleapis.com/auth/classroom.rosters.readonly",
+            "https://www.googleapis.com/auth/classroom.profile.emails",
+          ].join(" "),
+          access_type: "offline",
+          prompt: "consent", // Force consent to get refresh token
+        },
+      },
     }),
   ],
   callbacks: {
+    async signIn({ user, account }) {
+      // Update the account with fresh tokens on every sign in
+      if (account && user) {
+        try {
+          const existingAccount = await prisma.account.findFirst({
+            where: {
+              provider: account.provider,
+              providerAccountId: account.providerAccountId,
+            },
+          });
+
+          if (existingAccount) {
+            // Update existing account with new tokens
+            await prisma.account.update({
+              where: { id: existingAccount.id },
+              data: {
+                access_token: account.access_token,
+                refresh_token:
+                  account.refresh_token || existingAccount.refresh_token,
+                expires_at: account.expires_at,
+                token_type: account.token_type,
+                scope: account.scope,
+                id_token: account.id_token,
+              },
+            });
+            console.log("Updated account tokens for user:", user.email);
+          }
+        } catch (error) {
+          console.error("Error updating account tokens:", error);
+        }
+      }
+      return true;
+    },
     session({ session, user }) {
       if (session?.user && user) {
         session.user.role = user.role;

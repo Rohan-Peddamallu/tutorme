@@ -84,7 +84,35 @@ model Teacher {
   classes String? // JSON string of selected classes
   isProfileComplete Boolean @default(false)
 
-  tutorRequests TutorRequest[]
+  tutorRequests     TutorRequest[]
+  classroomStudents ClassroomStudent[]
+}
+
+model ClassroomStudent {
+  id        String  @id @default(cuid())
+  teacher   Teacher @relation(fields: [teacherId], references: [id])
+  teacherId String
+
+  // Google Classroom data
+  googleId       String   // Google user ID of the student
+  email          String
+  firstName      String
+  lastName       String
+  fullName       String
+  photoUrl       String?
+  
+  // Course info
+  courseId       String   // Google Classroom course ID
+  courseName     String   // Name of the course for display
+  
+  // Metadata
+  lastSyncedAt   DateTime @default(now())
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([teacherId, googleId, courseId]) // Prevent duplicate students per course per teacher
+  @@index([teacherId])
+  @@index([courseId])
 }
 
 model Account {
