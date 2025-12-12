@@ -19,12 +19,34 @@ export async function getGoogleAccount(userId) {
 }
 
 /**
+ * Check if account has Classroom API scopes
+ */
+function hasClassroomScopes(account) {
+  const requiredScopes = [
+    "classroom.courses.readonly",
+    "classroom.rosters.readonly",
+    "classroom.profile.emails",
+  ];
+
+  const accountScopes = account.scope || "";
+  return requiredScopes.every((scope) => accountScopes.includes(scope));
+}
+
+/**
  * Refresh the access token if it's expired
  */
 export async function refreshAccessToken(account) {
+  // Check if we have Classroom scopes
+  if (!hasClassroomScopes(account)) {
+    console.log("Account scopes:", account.scope);
+    throw new Error(
+      "Google Classroom permissions not granted. Please sign out completely and sign in again to grant Classroom access."
+    );
+  }
+
   if (!account.refresh_token) {
     throw new Error(
-      "No refresh token available. Please sign out and sign in again."
+      "No refresh token available. Please sign out completely and sign in again."
     );
   }
 
@@ -35,6 +57,8 @@ export async function refreshAccessToken(account) {
   if (!isExpired && account.access_token) {
     return account.access_token;
   }
+
+  console.log("Refreshing access token...");
 
   // Refresh the token
   const response = await fetch("https://oauth2.googleapis.com/token", {
@@ -54,6 +78,12 @@ export async function refreshAccessToken(account) {
 
   if (!response.ok) {
     console.error("Token refresh error:", tokens);
+    // If refresh token is invalid, user needs to re-authenticate
+    if (tokens.error === "invalid_grant" || tokens.error === "invalid_token") {
+      throw new Error(
+        "Your session has expired. Please sign out and sign in again."
+      );
+    }
     throw new Error(
       tokens.error_description || "Failed to refresh access token"
     );
@@ -68,6 +98,7 @@ export async function refreshAccessToken(account) {
     },
   });
 
+  console.log("Access token refreshed successfully");
   return tokens.access_token;
 }
 

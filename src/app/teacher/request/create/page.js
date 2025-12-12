@@ -3,7 +3,14 @@
 import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { useRouter } from "next/navigation";
-import { Loader2, Users, RefreshCw, BookOpen } from "lucide-react";
+import { signOut } from "next-auth/react";
+import {
+  Loader2,
+  Users,
+  RefreshCw,
+  BookOpen,
+  AlertTriangle,
+} from "lucide-react";
 import {
   preferredTimesOptionsNew,
   tutorTypeOptions,
@@ -51,6 +58,8 @@ const CreateRequest = () => {
   const [syncingStudents, setSyncingStudents] = useState(false);
   const [classroomError, setClassroomError] = useState("");
   const [selectedStudent, setSelectedStudent] = useState(null);
+  const [classroomPermissions, setClassroomPermissions] = useState(null);
+  const [needsReauth, setNeedsReauth] = useState(false);
   const {
     isOpen: isClassroomOpen,
     onOpen: onClassroomOpen,
@@ -75,7 +84,26 @@ const CreateRequest = () => {
   useEffect(() => {
     fetchTeacherProfile();
     fetchSyncedStudents();
+    checkClassroomPermissions();
   }, []);
+
+  const checkClassroomPermissions = async () => {
+    try {
+      const response = await fetch("/api/classroom/check-permissions");
+      if (response.ok) {
+        const data = await response.json();
+        setClassroomPermissions(data);
+        setNeedsReauth(!data.hasPermissions);
+      }
+    } catch (err) {
+      console.error("Error checking classroom permissions:", err);
+    }
+  };
+
+  const handleReauthenticate = async () => {
+    // Sign out and redirect to login to get new permissions
+    await signOut({ callbackUrl: "/auth/login" });
+  };
 
   const fetchTeacherProfile = async () => {
     try {
@@ -507,13 +535,32 @@ const CreateRequest = () => {
                 </div>
               </ModalHeader>
               <ModalBody>
-                {classroomError && (
-                  <div className="p-3 bg-red-50 border border-red-200 rounded-lg mb-4">
-                    <p className="text-sm text-red-800">{classroomError}</p>
-                    <p className="text-xs text-red-600 mt-1">
-                      Make sure you have granted Google Classroom permissions.
-                      You may need to sign out and sign in again.
-                    </p>
+                {/* Permission Error with Re-auth Button */}
+                {(needsReauth || classroomError) && (
+                  <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg mb-4">
+                    <div className="flex items-start gap-3">
+                      <AlertTriangle className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
+                      <div className="flex-1">
+                        <p className="text-sm font-medium text-amber-800">
+                          {needsReauth
+                            ? "Google Classroom Access Required"
+                            : "Error Loading Classroom Data"}
+                        </p>
+                        <p className="text-xs text-amber-700 mt-1">
+                          {classroomError ||
+                            classroomPermissions?.message ||
+                            "You need to grant Google Classroom permissions to import students."}
+                        </p>
+                        <NextUIButton
+                          size="sm"
+                          color="warning"
+                          className="mt-3"
+                          onClick={handleReauthenticate}
+                        >
+                          Sign Out & Re-authenticate
+                        </NextUIButton>
+                      </div>
+                    </div>
                   </div>
                 )}
 

@@ -55,6 +55,39 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
     }),
   ],
   callbacks: {
+    async signIn({ user, account }) {
+      // Update the account with fresh tokens on every sign in
+      if (account && user) {
+        try {
+          const existingAccount = await prisma.account.findFirst({
+            where: {
+              provider: account.provider,
+              providerAccountId: account.providerAccountId,
+            },
+          });
+
+          if (existingAccount) {
+            // Update existing account with new tokens
+            await prisma.account.update({
+              where: { id: existingAccount.id },
+              data: {
+                access_token: account.access_token,
+                refresh_token:
+                  account.refresh_token || existingAccount.refresh_token,
+                expires_at: account.expires_at,
+                token_type: account.token_type,
+                scope: account.scope,
+                id_token: account.id_token,
+              },
+            });
+            console.log("Updated account tokens for user:", user.email);
+          }
+        } catch (error) {
+          console.error("Error updating account tokens:", error);
+        }
+      }
+      return true;
+    },
     session({ session, user }) {
       if (session?.user && user) {
         session.user.role = user.role;
