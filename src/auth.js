@@ -22,7 +22,6 @@ const studentsEmailList = [
   "mcdabg1236@gmail.com",
 ];
 
-
 function getUserRole(email) {
   if (adminEmailList.includes(email)) return "admin";
   if (email.endsWith("franklin.k12.wi.us")) return "teacher";
@@ -39,6 +38,20 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
     Google({
       clientId: process.env.AUTH_GOOGLE_ID,
       clientSecret: process.env.AUTH_GOOGLE_SECRET,
+      authorization: {
+        params: {
+          scope: [
+            "openid",
+            "email",
+            "profile",
+            "https://www.googleapis.com/auth/classroom.courses.readonly",
+            "https://www.googleapis.com/auth/classroom.rosters.readonly",
+            "https://www.googleapis.com/auth/classroom.profile.emails",
+          ].join(" "),
+          access_type: "offline",
+          prompt: "consent", // Force consent to get refresh token
+        },
+      },
     }),
   ],
   callbacks: {
