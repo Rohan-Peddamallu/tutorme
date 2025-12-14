@@ -1,15 +1,20 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useForm } from "react-hook-form";
 import { useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
 import {
   Loader2,
   Users,
   RefreshCw,
-  BookOpen,
   AlertTriangle,
+  ChevronDown,
+  ChevronUp,
+  Check,
+  UserPlus,
+  BookOpen,
+  GraduationCap,
+  Search,
 } from "lucide-react";
 import {
   preferredTimesOptionsNew,
@@ -24,68 +29,90 @@ import {
   ModalFooter,
   Button as NextUIButton,
   useDisclosure,
+  Checkbox,
+  CheckboxGroup,
+  Chip,
+  Select,
+  SelectItem,
+  Input,
 } from "@nextui-org/react";
-import { FormDropDownInput } from "@/components/tutorme/inputs/FormDropDownInput";
-import { FormDropDownInputWithIcons } from "@/components/tutorme/inputs/FormDropDownInputWithIcons";
-import { FormInput } from "@/components/tutorme/inputs/FormInput";
-import { FormMultiSelectInput } from "@/components/tutorme/inputs/FormMultiSelectInput";
-import { FormTextarea } from "@/components/tutorme/inputs/FormTextarea";
 import { Button } from "@/components/ui/button";
-import { Form } from "@/components/ui/form";
-import { BsExclamationCircle } from "react-icons/bs";
 import { cn } from "@/lib/utils";
 
-import { zodResolver } from "@hookform/resolvers/zod";
-import { createTutorRequestSchema } from "@/lib/forms/schemas";
-
 const CreateRequest = () => {
-  const [loading, setLoading] = useState(false);
-  const [success, setSuccess] = useState(false);
-  const [error, setError] = useState("");
-  const [submittedData, setSubmittedData] = useState(null);
-  const [teacherClasses, setTeacherClasses] = useState([]);
-  const [filteredSubjectOptions, setFilteredSubjectOptions] = useState([]);
-  const { isOpen, onOpen, onOpenChange } = useDisclosure();
   const router = useRouter();
+
+  // Core state
+  const [loading, setLoading] = useState(false);
+  const [pageLoading, setPageLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  // Data state
+  const [syncedStudents, setSyncedStudents] = useState([]);
+  const [studentRequestMap, setStudentRequestMap] = useState({});
+  const [availableTutors, setAvailableTutors] = useState([]);
+  const [teacherClasses, setTeacherClasses] = useState([]);
 
   // Google Classroom state
   const [classroomCourses, setClassroomCourses] = useState([]);
-  const [selectedCourse, setSelectedCourse] = useState(null);
-  const [courseStudents, setCourseStudents] = useState([]);
-  const [syncedStudents, setSyncedStudents] = useState([]);
+  const [selectedCourses, setSelectedCourses] = useState([]);
   const [loadingCourses, setLoadingCourses] = useState(false);
-  const [loadingStudents, setLoadingStudents] = useState(false);
   const [syncingStudents, setSyncingStudents] = useState(false);
   const [classroomError, setClassroomError] = useState("");
-  const [selectedStudent, setSelectedStudent] = useState(null);
   const [classroomPermissions, setClassroomPermissions] = useState(null);
   const [needsReauth, setNeedsReauth] = useState(false);
+
+  // UI state
+  const [selectedClass, setSelectedClass] = useState("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [showManualEntry, setShowManualEntry] = useState(false);
+  const [expandedStudent, setExpandedStudent] = useState(null);
+
+  // Manual entry state
+  const [manualStudent, setManualStudent] = useState({
+    firstName: "",
+    lastName: "",
+    email: "",
+    subject: "",
+    tutorId: "",
+    tutorType: "",
+    preferredTimes: [],
+    description: "",
+  });
+
+  // Modals
   const {
     isOpen: isClassroomOpen,
     onOpen: onClassroomOpen,
     onOpenChange: onClassroomOpenChange,
   } = useDisclosure();
+  const {
+    isOpen: isSuccessOpen,
+    onOpen: onSuccessOpen,
+    onOpenChange: onSuccessOpenChange,
+  } = useDisclosure();
+  const [successData, setSuccessData] = useState(null);
 
-  const defaultValues = {
-    studentFirstName: "",
-    studentLastName: "",
-    studentEmail: "",
-    subject: "",
-    preferredTimes: [],
-    description: "",
-    tutorType: "",
-  };
-
-  const form = useForm({
-    resolver: zodResolver(createTutorRequestSchema),
-    defaultValues,
-  });
+  // Flatten subjects for dropdown
+  const allSubjects = subjectsOptions.flatMap((group) =>
+    group.options.map((opt) => ({ value: opt.value, label: opt.label }))
+  );
 
   useEffect(() => {
-    fetchTeacherProfile();
-    fetchSyncedStudents();
-    checkClassroomPermissions();
+    loadInitialData();
   }, []);
+
+  const loadInitialData = async () => {
+    setPageLoading(true);
+    await Promise.all([
+      fetchSyncedStudents(),
+      fetchStudentRequests(),
+      fetchAvailableTutors(),
+      fetchTeacherProfile(),
+      checkClassroomPermissions(),
+    ]);
+    setPageLoading(false);
+  };
 
   const checkClassroomPermissions = async () => {
     try {
@@ -101,7 +128,6 @@ const CreateRequest = () => {
   };
 
   const handleReauthenticate = async () => {
-    // Sign out and redirect to login to get new permissions
     await signOut({ callbackUrl: "/auth/login" });
   };
 
@@ -111,23 +137,7 @@ const CreateRequest = () => {
       if (response.ok) {
         const data = await response.json();
         if (data.classes) {
-          const classes = JSON.parse(data.classes);
-          setTeacherClasses(classes);
-
-          // Filter subject options based on teacher's classes
-          const filtered = subjectsOptions
-            .map((group) => {
-              const filteredOptions = group.options.filter((option) =>
-                classes.includes(option.value)
-              );
-              return {
-                ...group,
-                options: filteredOptions,
-              };
-            })
-            .filter((group) => group.options.length > 0);
-
-          setFilteredSubjectOptions(filtered);
+          setTeacherClasses(JSON.parse(data.classes));
         }
       }
     } catch (err) {
@@ -147,17 +157,39 @@ const CreateRequest = () => {
     }
   };
 
+  const fetchStudentRequests = async () => {
+    try {
+      const response = await fetch("/api/teacher/student-requests");
+      if (response.ok) {
+        const data = await response.json();
+        setStudentRequestMap(data.studentRequestMap || {});
+      }
+    } catch (err) {
+      console.error("Error fetching student requests:", err);
+    }
+  };
+
+  const fetchAvailableTutors = async () => {
+    try {
+      const response = await fetch("/api/teacher/available-tutors");
+      if (response.ok) {
+        const data = await response.json();
+        setAvailableTutors(data.tutors || []);
+      }
+    } catch (err) {
+      console.error("Error fetching tutors:", err);
+    }
+  };
+
   const fetchClassroomCourses = async () => {
     setLoadingCourses(true);
     setClassroomError("");
     try {
       const response = await fetch("/api/classroom/courses");
       const data = await response.json();
-
       if (!response.ok) {
         throw new Error(data.error || "Failed to fetch courses");
       }
-
       setClassroomCourses(data.courses || []);
     } catch (err) {
       console.error("Error fetching classroom courses:", err);
@@ -167,39 +199,21 @@ const CreateRequest = () => {
     }
   };
 
-  const fetchCourseStudents = async (courseId) => {
-    setLoadingStudents(true);
-    setClassroomError("");
-    try {
-      const response = await fetch(
-        `/api/classroom/students?courseId=${courseId}`
-      );
-      const data = await response.json();
+  const handleBulkSync = async () => {
+    if (selectedCourses.length === 0) return;
 
-      if (!response.ok) {
-        throw new Error(data.error || "Failed to fetch students");
-      }
-
-      setCourseStudents(data.students || []);
-    } catch (err) {
-      console.error("Error fetching course students:", err);
-      setClassroomError(err.message);
-    } finally {
-      setLoadingStudents(false);
-    }
-  };
-
-  const handleSyncCourse = async (course) => {
     setSyncingStudents(true);
     setClassroomError("");
     try {
+      const courses = selectedCourses.map((courseId) => {
+        const course = classroomCourses.find((c) => c.id === courseId);
+        return { courseId: course.id, courseName: course.name };
+      });
+
       const response = await fetch("/api/classroom/sync", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          courseId: course.id,
-          courseName: course.name,
-        }),
+        body: JSON.stringify({ courses }),
       });
       const data = await response.json();
 
@@ -207,11 +221,9 @@ const CreateRequest = () => {
         throw new Error(data.error || "Failed to sync students");
       }
 
-      // Refresh synced students
       await fetchSyncedStudents();
-
-      // Show success message
-      alert(`Successfully synced ${data.count} students from ${course.name}`);
+      onClassroomOpenChange(false);
+      setSelectedCourses([]);
     } catch (err) {
       console.error("Error syncing students:", err);
       setClassroomError(err.message);
@@ -220,305 +232,455 @@ const CreateRequest = () => {
     }
   };
 
-  const handleSelectCourse = async (course) => {
-    setSelectedCourse(course);
-    await fetchCourseStudents(course.id);
-  };
-
-  const handleSelectStudent = (student) => {
-    setSelectedStudent(student);
-
-    // Extract email username (remove domain)
-    const emailUsername = student.email.split("@")[0];
-
-    // Pre-fill form fields
-    form.setValue("studentFirstName", student.firstName);
-    form.setValue("studentLastName", student.lastName);
-    form.setValue("studentEmail", emailUsername);
-
-    // Close the modal
-    onClassroomOpenChange(false);
-
-    // Reset classroom state
-    setSelectedCourse(null);
-    setCourseStudents([]);
-  };
-
   const openClassroomModal = () => {
     fetchClassroomCourses();
     onClassroomOpen();
   };
 
-  async function onSubmit(data) {
-    console.log("Form submitted with data:", data);
+  const handleCreateRequest = async (
+    student,
+    subject,
+    tutorId,
+    tutorType = "long-term"
+  ) => {
     setLoading(true);
     setError("");
     try {
-      const formattedData = {
-        ...data,
-        studentName: `${data.studentFirstName} ${data.studentLastName}`,
-        studentEmail: `${data.studentEmail}@franklinsabers.org`,
+      const requestData = {
+        studentName: student.fullName,
+        studentEmail: student.email,
+        subject,
+        tutorType,
+        preferredTimes: [],
+        description: `Request created from Google Classroom - ${student.courseName}`,
       };
-      console.log("Formatted data:", formattedData);
 
       const response = await fetch("/api/teacher/create-tutor-request", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(formattedData),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(requestData),
       });
 
       if (!response.ok) {
         const errorData = await response.json();
-        console.error("API error:", errorData);
         throw new Error(errorData.message || "Request failed");
       }
 
-      const responseData = await response.json();
-      console.log("API response:", responseData);
+      // If a tutor was selected, we could potentially auto-match here
+      // For now, we'll let the existing auto-match handle it
 
       await fetch("/api/admin/auto-match", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
       });
 
-      setSuccess(true);
-      setSubmittedData(formattedData);
-      form.reset(defaultValues);
-      setSelectedStudent(null);
-      onOpen();
+      // Refresh data
+      await fetchStudentRequests();
 
-      setTimeout(() => {
-        setSuccess(false);
-      }, 2000);
+      setSuccessData({
+        studentName: student.fullName,
+        subject,
+        tutorName: tutorId
+          ? availableTutors.find((t) => t.id === tutorId)?.name
+          : "Auto-matching...",
+      });
+      onSuccessOpen();
     } catch (err) {
-      console.error("Error details:", err);
-      setError(err.message || "An unexpected error occurred.");
+      console.error("Error creating request:", err);
+      setError(err.message);
     } finally {
       setLoading(false);
     }
-  }
-
-  const handleReturnToDashboard = () => {
-    router.push("/teacher/tutor-requests");
   };
 
+  const handleManualSubmit = async () => {
+    if (
+      !manualStudent.firstName ||
+      !manualStudent.lastName ||
+      !manualStudent.email ||
+      !manualStudent.subject
+    ) {
+      setError("Please fill in all required fields");
+      return;
+    }
+
+    setLoading(true);
+    setError("");
+    try {
+      const requestData = {
+        studentName: `${manualStudent.firstName} ${manualStudent.lastName}`,
+        studentEmail: `${manualStudent.email}@franklinsabers.org`,
+        subject: manualStudent.subject,
+        tutorType: manualStudent.tutorType || "long-term",
+        preferredTimes: manualStudent.preferredTimes,
+        description: manualStudent.description,
+      };
+
+      const response = await fetch("/api/teacher/create-tutor-request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(requestData),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || "Request failed");
+      }
+
+      await fetch("/api/admin/auto-match", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+      });
+
+      await fetchStudentRequests();
+
+      setSuccessData({
+        studentName: requestData.studentName,
+        subject: manualStudent.subject,
+        tutorName: "Auto-matching...",
+      });
+      onSuccessOpen();
+
+      // Reset manual form
+      setManualStudent({
+        firstName: "",
+        lastName: "",
+        email: "",
+        subject: "",
+        tutorId: "",
+        tutorType: "",
+        preferredTimes: [],
+        description: "",
+      });
+    } catch (err) {
+      console.error("Error creating request:", err);
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Get unique classes for filter
+  const uniqueClasses = syncedStudents.map((c) => ({
+    id: c.courseId,
+    name: c.courseName,
+  }));
+
+  // Filter students based on selected class and search
+  const filteredStudents = syncedStudents
+    .filter(
+      (course) => selectedClass === "all" || course.courseId === selectedClass
+    )
+    .flatMap((course) =>
+      course.students.map((student) => ({
+        ...student,
+        courseName: course.courseName,
+        courseId: course.courseId,
+      }))
+    )
+    .filter(
+      (student) =>
+        searchQuery === "" ||
+        student.fullName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        student.email.toLowerCase().includes(searchQuery.toLowerCase())
+    );
+
+  // Get status badge for a student
+  const getStudentStatus = (studentEmail) => {
+    const requests = studentRequestMap[studentEmail];
+    if (!requests || requests.length === 0) return null;
+
+    const activeRequest = requests.find((r) => r.isActive);
+    if (!activeRequest) return null;
+
+    return activeRequest;
+  };
+
+  if (pageLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-[60vh]">
+        <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
+      </div>
+    );
+  }
+
   return (
-    <>
-      <div className="flex items-center justify-center m-4 pt-8">
-        <div className="w-full max-w-4xl">
-          <div className="flex justify-between items-center mb-10">
-            <h1 className="text-2xl">Request A Tutor</h1>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={openClassroomModal}
-              className="flex items-center gap-2"
-            >
-              <Users className="h-4 w-4" />
-              Select from Google Classroom
-            </Button>
-          </div>
-
-          {/* Show synced students quick select */}
-          {syncedStudents.length > 0 && (
-            <div className="mb-6 p-4 bg-gray-50 rounded-lg border">
-              <h3 className="text-sm font-medium mb-3 flex items-center gap-2">
-                <BookOpen className="h-4 w-4" />
-                Quick Select from Synced Classes
-              </h3>
-              <div className="flex flex-wrap gap-2">
-                {syncedStudents.map((course) => (
-                  <div key={course.courseId} className="w-full">
-                    <p className="text-xs text-gray-500 mb-1">
-                      {course.courseName}
-                    </p>
-                    <div className="flex flex-wrap gap-1">
-                      {course.students.slice(0, 10).map((student) => (
-                        <button
-                          key={student.id}
-                          type="button"
-                          onClick={() => handleSelectStudent(student)}
-                          className="text-xs px-2 py-1 bg-white border rounded hover:bg-blue-50 hover:border-blue-300 transition-colors"
-                        >
-                          {student.fullName}
-                        </button>
-                      ))}
-                      {course.students.length > 10 && (
-                        <span className="text-xs text-gray-400 px-2 py-1">
-                          +{course.students.length - 10} more
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {selectedStudent && (
-            <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
-              <p className="text-sm text-blue-800">
-                Selected student: <strong>{selectedStudent.fullName}</strong> (
-                {selectedStudent.email})
-              </p>
-            </div>
-          )}
-
-          <Form {...form}>
-            <form
-              onSubmit={form.handleSubmit(onSubmit)}
-              className={cn("space-y-6", {
-                "opacity-50 pointer-events-none": loading,
-              })}
-            >
-              {/* Row 1: First Name and Last Name */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <FormInput
-                  name="studentFirstName"
-                  label="First Name"
-                  placeholder="Alice"
-                  form={form}
-                  isRequired
-                  disabled={loading}
-                />
-                <FormInput
-                  name="studentLastName"
-                  label="Last Name"
-                  placeholder="Jones"
-                  form={form}
-                  isRequired
-                  disabled={loading}
-                />
-              </div>
-
-              {/* Row 2: Email and Subject */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <FormInput
-                  name="studentEmail"
-                  label="Student Email Address (Enter the student's username only)"
-                  placeholder="alice.jones"
-                  form={form}
-                  isRequired
-                  disabled={loading}
-                />
-                <FormDropDownInputWithIcons
-                  name="subject"
-                  label="Subject"
-                  options={filteredSubjectOptions}
-                  form={form}
-                  isRequired
-                  disabled={loading}
-                  placeholder="Select a subject..."
-                />
-              </div>
-
-              {/* Row 3: Tutoring Type and Preferred Times */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <FormDropDownInput
-                  name="tutorType"
-                  label="Tutoring Type"
-                  options={tutorTypeOptions}
-                  form={form}
-                  disabled={loading}
-                />
-                <FormMultiSelectInput
-                  name="preferredTimes"
-                  label="Preferred Times"
-                  options={preferredTimesOptionsNew}
-                  form={form}
-                  disabled={loading}
-                />
-              </div>
-
-              {/* Row 4: Description */}
-              <FormTextarea
-                name="description"
-                label="Additional Description"
-                placeholder="Please provide any additional details about the tutoring request, specific topics to focus on, student's learning style, etc."
-                form={form}
-                disabled={loading}
-                rows={4}
-              />
-
-              <p
-                className={cn("text-danger fill-danger", error ? "" : "hidden")}
-              >
-                <BsExclamationCircle />
-                <span>{error}</span>
-              </p>
-              <Button
-                className={cn("w-full mb-7", {
-                  "bg-green-500": success,
-                  "hover:bg-green-600": success,
-                })}
-                type="submit"
-                disabled={loading || success}
-              >
-                {loading ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Please wait
-                  </>
-                ) : success ? (
-                  "Success"
-                ) : (
-                  "Submit"
-                )}
-              </Button>
-            </form>
-          </Form>
-        </div>
+    <div className="p-6 max-w-7xl mx-auto">
+      {/* Header */}
+      <div className="mb-8">
+        <h1 className="text-3xl font-bold text-gray-900 mb-2">
+          Request a Tutor
+        </h1>
+        <p className="text-gray-600">
+          Select students from your classes and assign them tutors
+        </p>
       </div>
 
-      {/* Success Modal */}
-      <Modal
-        isOpen={isOpen}
-        onOpenChange={onOpenChange}
-        isDismissable={false}
-        isKeyboardDismissDisabled={true}
-      >
-        <ModalContent>
-          {(onClose) => (
-            <>
-              <ModalHeader className="flex flex-col gap-1">
-                Request Successfully Made ✅
-              </ModalHeader>
-              <ModalBody>
-                {submittedData && (
-                  <>
-                    <p>
-                      <strong>Student Name:</strong> {submittedData.studentName}
-                    </p>
-                    <p>
-                      <strong>Student Email:</strong>{" "}
-                      {submittedData.studentEmail}
-                    </p>
-                    <p>
-                      <strong>Subject:</strong> {submittedData.subject}
-                    </p>
-                    <p>
-                      <strong>Preferred Times:</strong>{" "}
-                      {submittedData.preferredTimes?.join(", ") ||
-                        "None specified"}
-                    </p>
-                  </>
-                )}
-              </ModalBody>
-              <ModalFooter>
-                <NextUIButton color="primary" onPress={handleReturnToDashboard}>
-                  Return to Dashboard
-                </NextUIButton>
-              </ModalFooter>
-            </>
-          )}
-        </ModalContent>
-      </Modal>
+      {/* Action Bar */}
+      <div className="flex flex-wrap gap-4 mb-6">
+        <Button
+          onClick={openClassroomModal}
+          className="flex items-center gap-2"
+        >
+          <Users className="h-4 w-4" />
+          Import from Google Classroom
+        </Button>
 
-      {/* Google Classroom Modal */}
+        <Button
+          variant="outline"
+          onClick={() => setShowManualEntry(!showManualEntry)}
+          className="flex items-center gap-2"
+        >
+          <UserPlus className="h-4 w-4" />
+          {showManualEntry ? "Hide Manual Entry" : "Manual Entry (Backup)"}
+          {showManualEntry ? (
+            <ChevronUp className="h-4 w-4" />
+          ) : (
+            <ChevronDown className="h-4 w-4" />
+          )}
+        </Button>
+      </div>
+
+      {/* Error Display */}
+      {error && (
+        <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg">
+          <p className="text-sm text-red-800">{error}</p>
+        </div>
+      )}
+
+      {/* Manual Entry Section (Collapsible Backup) */}
+      {showManualEntry && (
+        <div className="mb-8 p-6 bg-gray-50 border rounded-xl">
+          <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
+            <UserPlus className="h-5 w-5" />
+            Manual Student Entry
+          </h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <Input
+              label="First Name"
+              placeholder="Alice"
+              value={manualStudent.firstName}
+              onChange={(e) =>
+                setManualStudent({
+                  ...manualStudent,
+                  firstName: e.target.value,
+                })
+              }
+              isRequired
+            />
+            <Input
+              label="Last Name"
+              placeholder="Jones"
+              value={manualStudent.lastName}
+              onChange={(e) =>
+                setManualStudent({ ...manualStudent, lastName: e.target.value })
+              }
+              isRequired
+            />
+            <Input
+              label="Email (username only)"
+              placeholder="alice.jones"
+              value={manualStudent.email}
+              onChange={(e) =>
+                setManualStudent({ ...manualStudent, email: e.target.value })
+              }
+              endContent={
+                <span className="text-gray-400 text-sm">
+                  @franklinsabers.org
+                </span>
+              }
+              isRequired
+            />
+            <Select
+              label="Subject"
+              placeholder="Select subject"
+              selectedKeys={
+                manualStudent.subject ? [manualStudent.subject] : []
+              }
+              onSelectionChange={(keys) =>
+                setManualStudent({
+                  ...manualStudent,
+                  subject: Array.from(keys)[0],
+                })
+              }
+              isRequired
+            >
+              {allSubjects.map((subject) => (
+                <SelectItem key={subject.value} value={subject.value}>
+                  {subject.label}
+                </SelectItem>
+              ))}
+            </Select>
+            <Select
+              label="Tutor (Optional)"
+              placeholder="Auto-match"
+              selectedKeys={
+                manualStudent.tutorId ? [manualStudent.tutorId] : []
+              }
+              onSelectionChange={(keys) =>
+                setManualStudent({
+                  ...manualStudent,
+                  tutorId: Array.from(keys)[0],
+                })
+              }
+            >
+              {availableTutors.map((tutor) => (
+                <SelectItem key={tutor.id} value={tutor.id}>
+                  {tutor.name} ({tutor.subjects.join(", ")})
+                </SelectItem>
+              ))}
+            </Select>
+            <Select
+              label="Tutoring Type"
+              placeholder="Select type"
+              selectedKeys={
+                manualStudent.tutorType ? [manualStudent.tutorType] : []
+              }
+              onSelectionChange={(keys) =>
+                setManualStudent({
+                  ...manualStudent,
+                  tutorType: Array.from(keys)[0],
+                })
+              }
+            >
+              {tutorTypeOptions[0].group.map((opt) => (
+                <SelectItem key={opt.value} value={opt.value}>
+                  {opt.label}
+                </SelectItem>
+              ))}
+            </Select>
+          </div>
+          <div className="mt-4">
+            <Input
+              label="Additional Notes (Optional)"
+              placeholder="Any specific topics or learning needs..."
+              value={manualStudent.description}
+              onChange={(e) =>
+                setManualStudent({
+                  ...manualStudent,
+                  description: e.target.value,
+                })
+              }
+            />
+          </div>
+          <div className="mt-4 flex justify-end">
+            <Button onClick={handleManualSubmit} disabled={loading}>
+              {loading ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Creating...
+                </>
+              ) : (
+                "Create Request"
+              )}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Filters */}
+      {syncedStudents.length > 0 && (
+        <div className="flex flex-wrap gap-4 mb-6">
+          <div className="flex-1 min-w-[200px] max-w-md">
+            <Input
+              placeholder="Search students..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              startContent={<Search className="h-4 w-4 text-gray-400" />}
+              isClearable
+              onClear={() => setSearchQuery("")}
+            />
+          </div>
+          <Select
+            label="Filter by Class"
+            className="w-64"
+            selectedKeys={[selectedClass]}
+            onSelectionChange={(keys) => setSelectedClass(Array.from(keys)[0])}
+          >
+            <SelectItem key="all" value="all">
+              All Classes
+            </SelectItem>
+            {uniqueClasses.map((cls) => (
+              <SelectItem key={cls.id} value={cls.id}>
+                {cls.name}
+              </SelectItem>
+            ))}
+          </Select>
+        </div>
+      )}
+
+      {/* Student List */}
+      {syncedStudents.length === 0 ? (
+        <div className="text-center py-16 bg-gray-50 rounded-xl border-2 border-dashed">
+          <GraduationCap className="h-16 w-16 mx-auto text-gray-300 mb-4" />
+          <h3 className="text-xl font-semibold text-gray-600 mb-2">
+            No Students Imported Yet
+          </h3>
+          <p className="text-gray-500 mb-6">
+            Import students from Google Classroom to get started
+          </p>
+          <Button onClick={openClassroomModal}>
+            <Users className="h-4 w-4 mr-2" />
+            Import from Google Classroom
+          </Button>
+        </div>
+      ) : (
+        <div className="bg-white rounded-xl border shadow-sm overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead className="bg-gray-50 border-b">
+                <tr>
+                  <th className="text-left px-6 py-4 text-sm font-semibold text-gray-600">
+                    Student
+                  </th>
+                  <th className="text-left px-6 py-4 text-sm font-semibold text-gray-600">
+                    Class
+                  </th>
+                  <th className="text-left px-6 py-4 text-sm font-semibold text-gray-600">
+                    Status
+                  </th>
+                  <th className="text-left px-6 py-4 text-sm font-semibold text-gray-600">
+                    Assign Tutor
+                  </th>
+                  <th className="text-right px-6 py-4 text-sm font-semibold text-gray-600">
+                    Actions
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {filteredStudents.map((student) => {
+                  const existingRequest = getStudentStatus(student.email);
+                  const isExpanded = expandedStudent === student.id;
+
+                  return (
+                    <StudentRow
+                      key={student.id}
+                      student={student}
+                      existingRequest={existingRequest}
+                      availableTutors={availableTutors}
+                      allSubjects={allSubjects}
+                      teacherClasses={teacherClasses}
+                      onCreateRequest={handleCreateRequest}
+                      loading={loading}
+                      isExpanded={isExpanded}
+                      onToggleExpand={() =>
+                        setExpandedStudent(isExpanded ? null : student.id)
+                      }
+                    />
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          {filteredStudents.length === 0 && (
+            <div className="text-center py-8 text-gray-500">
+              No students match your search
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Google Classroom Import Modal */}
       <Modal
         isOpen={isClassroomOpen}
         onOpenChange={onClassroomOpenChange}
@@ -528,14 +690,14 @@ const CreateRequest = () => {
         <ModalContent>
           {(onClose) => (
             <>
-              <ModalHeader className="flex flex-col gap-1">
+              <ModalHeader>
                 <div className="flex items-center gap-2">
-                  <Users className="h-5 w-5" />
-                  Select Student from Google Classroom
+                  <BookOpen className="h-5 w-5" />
+                  Import Students from Google Classroom
                 </div>
               </ModalHeader>
               <ModalBody>
-                {/* Permission Error with Re-auth Button */}
+                {/* Permission Error */}
                 {(needsReauth || classroomError) && (
                   <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg mb-4">
                     <div className="flex items-start gap-3">
@@ -549,7 +711,7 @@ const CreateRequest = () => {
                         <p className="text-xs text-amber-700 mt-1">
                           {classroomError ||
                             classroomPermissions?.message ||
-                            "You need to grant Google Classroom permissions to import students."}
+                            "You need to grant Google Classroom permissions."}
                         </p>
                         <NextUIButton
                           size="sm"
@@ -564,139 +726,260 @@ const CreateRequest = () => {
                   </div>
                 )}
 
-                {!selectedCourse ? (
-                  // Course Selection View
-                  <div>
-                    <h3 className="text-sm font-medium mb-3">
-                      Select a Course
-                    </h3>
-                    {loadingCourses ? (
-                      <div className="flex items-center justify-center py-8">
-                        <Loader2 className="h-6 w-6 animate-spin text-gray-400" />
-                        <span className="ml-2 text-gray-500">
-                          Loading courses...
-                        </span>
-                      </div>
-                    ) : classroomCourses.length === 0 ? (
-                      <div className="text-center py-8 text-gray-500">
-                        <p>No active courses found.</p>
-                        <p className="text-sm mt-1">
-                          Make sure you are a teacher in at least one Google
-                          Classroom course.
-                        </p>
-                      </div>
-                    ) : (
-                      <div className="space-y-2">
-                        {classroomCourses.map((course) => (
-                          <div
-                            key={course.id}
-                            className="flex items-center justify-between p-3 border rounded-lg hover:bg-gray-50"
-                          >
-                            <button
-                              type="button"
-                              onClick={() => handleSelectCourse(course)}
-                              className="flex-1 text-left"
-                            >
-                              <p className="font-medium">{course.name}</p>
-                              {course.section && (
-                                <p className="text-sm text-gray-500">
-                                  {course.section}
-                                </p>
-                              )}
-                            </button>
-                            <div className="flex gap-2">
-                              <NextUIButton
-                                size="sm"
-                                variant="flat"
-                                isLoading={syncingStudents}
-                                onClick={() => handleSyncCourse(course)}
-                                startContent={
-                                  !syncingStudents && (
-                                    <RefreshCw className="h-3 w-3" />
-                                  )
-                                }
-                              >
-                                Sync
-                              </NextUIButton>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
+                <p className="text-sm text-gray-600 mb-4">
+                  Select the classes you want to import students from. You can
+                  select multiple classes at once.
+                </p>
+
+                {loadingCourses ? (
+                  <div className="flex items-center justify-center py-8">
+                    <Loader2 className="h-6 w-6 animate-spin text-gray-400" />
+                    <span className="ml-2 text-gray-500">
+                      Loading courses...
+                    </span>
+                  </div>
+                ) : classroomCourses.length === 0 ? (
+                  <div className="text-center py-8 text-gray-500">
+                    <p>No active courses found.</p>
+                    <p className="text-sm mt-1">
+                      Make sure you are a teacher in at least one Google
+                      Classroom course.
+                    </p>
                   </div>
                 ) : (
-                  // Student Selection View
-                  <div>
-                    <div className="flex items-center gap-2 mb-4">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelectedCourse(null);
-                          setCourseStudents([]);
+                  <CheckboxGroup
+                    value={selectedCourses}
+                    onValueChange={setSelectedCourses}
+                    className="gap-3"
+                  >
+                    {classroomCourses.map((course) => (
+                      <Checkbox
+                        key={course.id}
+                        value={course.id}
+                        classNames={{
+                          base: cn(
+                            "inline-flex w-full max-w-full",
+                            "hover:bg-gray-100 items-center justify-start",
+                            "cursor-pointer rounded-lg gap-2 p-4 border",
+                            "data-[selected=true]:border-primary data-[selected=true]:bg-primary-50"
+                          ),
+                          label: "w-full",
                         }}
-                        className="text-sm text-blue-600 hover:underline"
                       >
-                        ← Back to courses
-                      </button>
-                      <span className="text-gray-400">|</span>
-                      <span className="font-medium">{selectedCourse.name}</span>
-                    </div>
-
-                    {loadingStudents ? (
-                      <div className="flex items-center justify-center py-8">
-                        <Loader2 className="h-6 w-6 animate-spin text-gray-400" />
-                        <span className="ml-2 text-gray-500">
-                          Loading students...
-                        </span>
-                      </div>
-                    ) : courseStudents.length === 0 ? (
-                      <div className="text-center py-8 text-gray-500">
-                        <p>No students found in this course.</p>
-                      </div>
-                    ) : (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {courseStudents.map((student) => (
-                          <button
-                            key={student.googleId}
-                            type="button"
-                            onClick={() => handleSelectStudent(student)}
-                            className="flex items-center gap-3 p-3 border rounded-lg hover:bg-blue-50 hover:border-blue-300 transition-colors text-left"
-                          >
-                            {student.photoUrl ? (
-                              <img
-                                src={student.photoUrl}
-                                alt=""
-                                className="w-8 h-8 rounded-full"
-                              />
-                            ) : (
-                              <div className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center text-gray-500 text-sm">
-                                {student.firstName?.[0] || "?"}
-                              </div>
+                        <div className="w-full flex justify-between items-center">
+                          <div>
+                            <p className="font-medium">{course.name}</p>
+                            {course.section && (
+                              <p className="text-sm text-gray-500">
+                                {course.section}
+                              </p>
                             )}
-                            <div>
-                              <p className="font-medium text-sm">
-                                {student.fullName}
-                              </p>
-                              <p className="text-xs text-gray-500">
-                                {student.email}
-                              </p>
-                            </div>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
+                          </div>
+                        </div>
+                      </Checkbox>
+                    ))}
+                  </CheckboxGroup>
                 )}
               </ModalBody>
               <ModalFooter>
                 <NextUIButton variant="light" onPress={onClose}>
                   Cancel
                 </NextUIButton>
+                <NextUIButton
+                  color="primary"
+                  isLoading={syncingStudents}
+                  isDisabled={selectedCourses.length === 0}
+                  onPress={handleBulkSync}
+                  startContent={
+                    !syncingStudents && <RefreshCw className="h-4 w-4" />
+                  }
+                >
+                  Import{" "}
+                  {selectedCourses.length > 0 && `(${selectedCourses.length})`}
+                </NextUIButton>
               </ModalFooter>
             </>
           )}
         </ModalContent>
       </Modal>
+
+      {/* Success Modal */}
+      <Modal isOpen={isSuccessOpen} onOpenChange={onSuccessOpenChange}>
+        <ModalContent>
+          {(onClose) => (
+            <>
+              <ModalHeader>
+                <div className="flex items-center gap-2 text-green-600">
+                  <Check className="h-5 w-5" />
+                  Request Created Successfully
+                </div>
+              </ModalHeader>
+              <ModalBody>
+                {successData && (
+                  <div className="space-y-2">
+                    <p>
+                      <strong>Student:</strong> {successData.studentName}
+                    </p>
+                    <p>
+                      <strong>Subject:</strong> {successData.subject}
+                    </p>
+                    <p>
+                      <strong>Tutor:</strong> {successData.tutorName}
+                    </p>
+                  </div>
+                )}
+              </ModalBody>
+              <ModalFooter>
+                <NextUIButton color="primary" onPress={onClose}>
+                  Continue
+                </NextUIButton>
+              </ModalFooter>
+            </>
+          )}
+        </ModalContent>
+      </Modal>
+    </div>
+  );
+};
+
+// Student Row Component
+const StudentRow = ({
+  student,
+  existingRequest,
+  availableTutors,
+  allSubjects,
+  teacherClasses,
+  onCreateRequest,
+  loading,
+  isExpanded,
+  onToggleExpand,
+}) => {
+  const [selectedSubject, setSelectedSubject] = useState("");
+  const [selectedTutor, setSelectedTutor] = useState("");
+  const [selectedType, setSelectedType] = useState("long-term");
+
+  // Filter subjects based on teacher's classes
+  const filteredSubjects =
+    teacherClasses.length > 0
+      ? allSubjects.filter((s) => teacherClasses.includes(s.value))
+      : allSubjects;
+
+  // Filter tutors by selected subject
+  const filteredTutors = selectedSubject
+    ? availableTutors.filter((t) => t.subjects.includes(selectedSubject))
+    : availableTutors;
+
+  const handleSubmit = () => {
+    if (!selectedSubject) return;
+    onCreateRequest(student, selectedSubject, selectedTutor, selectedType);
+  };
+
+  return (
+    <>
+      <tr className="hover:bg-gray-50">
+        <td className="px-6 py-4">
+          <div className="flex items-center gap-3">
+            {student.photoUrl ? (
+              <img
+                src={student.photoUrl}
+                alt=""
+                className="w-10 h-10 rounded-full"
+              />
+            ) : (
+              <div className="w-10 h-10 rounded-full bg-gray-200 flex items-center justify-center text-gray-500 font-medium">
+                {student.firstName?.[0] || "?"}
+              </div>
+            )}
+            <div>
+              <p className="font-medium text-gray-900">{student.fullName}</p>
+              <p className="text-sm text-gray-500">{student.email}</p>
+            </div>
+          </div>
+        </td>
+        <td className="px-6 py-4">
+          <span className="text-sm text-gray-600">{student.courseName}</span>
+        </td>
+        <td className="px-6 py-4">
+          {existingRequest ? (
+            <div>
+              <Chip
+                size="sm"
+                color={
+                  existingRequest.status === "CONFIRMED"
+                    ? "success"
+                    : existingRequest.status === "MATCHED"
+                    ? "primary"
+                    : "warning"
+                }
+                variant="flat"
+              >
+                {existingRequest.status}
+              </Chip>
+              <p className="text-xs text-gray-500 mt-1">
+                {existingRequest.subject}
+                {existingRequest.tutor && ` • ${existingRequest.tutor.name}`}
+              </p>
+            </div>
+          ) : (
+            <Chip size="sm" variant="flat" color="default">
+              No Request
+            </Chip>
+          )}
+        </td>
+        <td className="px-6 py-4">
+          {!existingRequest && (
+            <div className="flex gap-2 items-center">
+              <Select
+                size="sm"
+                placeholder="Subject"
+                className="w-32"
+                selectedKeys={selectedSubject ? [selectedSubject] : []}
+                onSelectionChange={(keys) =>
+                  setSelectedSubject(Array.from(keys)[0] || "")
+                }
+              >
+                {filteredSubjects.map((s) => (
+                  <SelectItem key={s.value} value={s.value}>
+                    {s.label}
+                  </SelectItem>
+                ))}
+              </Select>
+              <Select
+                size="sm"
+                placeholder="Tutor (auto)"
+                className="w-36"
+                selectedKeys={selectedTutor ? [selectedTutor] : []}
+                onSelectionChange={(keys) =>
+                  setSelectedTutor(Array.from(keys)[0] || "")
+                }
+              >
+                {filteredTutors.map((t) => (
+                  <SelectItem key={t.id} value={t.id}>
+                    {t.name}
+                  </SelectItem>
+                ))}
+              </Select>
+            </div>
+          )}
+        </td>
+        <td className="px-6 py-4 text-right">
+          {!existingRequest ? (
+            <NextUIButton
+              size="sm"
+              color="primary"
+              isDisabled={!selectedSubject || loading}
+              isLoading={loading}
+              onClick={handleSubmit}
+            >
+              Create Request
+            </NextUIButton>
+          ) : (
+            <NextUIButton size="sm" variant="flat" onClick={() => {}}>
+              View Details
+            </NextUIButton>
+          )}
+        </td>
+      </tr>
     </>
   );
 };

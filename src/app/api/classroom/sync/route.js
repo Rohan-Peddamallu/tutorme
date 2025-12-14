@@ -13,25 +13,55 @@ export async function POST(req) {
   const user = response.user;
 
   try {
-    const { courseId, courseName } = await req.json();
+    const body = await req.json();
 
-    if (!courseId || !courseName) {
+    // Support both single course and bulk course sync
+    const courses = body.courses || [
+      { courseId: body.courseId, courseName: body.courseName },
+    ];
+
+    if (!courses || courses.length === 0) {
       return NextResponse.json(
-        { error: "courseId and courseName are required" },
+        { error: "At least one course is required" },
         { status: 400 }
       );
     }
 
-    const syncedStudents = await syncCourseStudents(
-      user.id,
-      courseId,
-      courseName
-    );
+    let totalSynced = 0;
+    const results = [];
+
+    for (const course of courses) {
+      if (!course.courseId || !course.courseName) continue;
+
+      try {
+        const syncedStudents = await syncCourseStudents(
+          user.id,
+          course.courseId,
+          course.courseName
+        );
+        totalSynced += syncedStudents.length;
+        results.push({
+          courseId: course.courseId,
+          courseName: course.courseName,
+          count: syncedStudents.length,
+          success: true,
+        });
+      } catch (err) {
+        results.push({
+          courseId: course.courseId,
+          courseName: course.courseName,
+          error: err.message,
+          success: false,
+        });
+      }
+    }
 
     return NextResponse.json({
-      message: `Successfully synced ${syncedStudents.length} students`,
-      count: syncedStudents.length,
-      students: syncedStudents,
+      message: `Successfully synced ${totalSynced} students from ${
+        results.filter((r) => r.success).length
+      } courses`,
+      totalCount: totalSynced,
+      results,
     });
   } catch (error) {
     console.error("Error syncing students:", error);

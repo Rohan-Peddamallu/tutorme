@@ -18,11 +18,26 @@ const WeeklyTutorCalendar = () => {
   const [currentWeek, setCurrentWeek] = useState(new Date());
   const [tutors, setTutors] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [isExpanded, setIsExpanded] = useState(true);
+  const [isExpanded, setIsExpanded] = useState(false); // Default to collapsed
 
   useEffect(() => {
     fetchCalendarData();
   }, [currentWeek]);
+
+  // Auto-expand if there are tutors with sessions this week
+  useEffect(() => {
+    if (!loading && tutors.length > 0) {
+      const hasUpcomingSessions = tutors.some(
+        (tutor) =>
+          tutor.sessions &&
+          tutor.sessions.filter((s) => s.status === "SCHEDULED").length > 0
+      );
+      // Only auto-expand if there are scheduled sessions
+      if (hasUpcomingSessions) {
+        setIsExpanded(true);
+      }
+    }
+  }, [loading, tutors]);
 
   const fetchCalendarData = async () => {
     setLoading(true);
@@ -152,10 +167,10 @@ const WeeklyTutorCalendar = () => {
   if (loading) {
     return (
       <Card className="w-full">
-        <CardHeader>
+        <CardHeader className="pb-2">
           <div className="flex items-center justify-between w-full">
             <div className="flex items-center gap-2">
-              <Calendar className="w-6 h-6" />
+              <Calendar className="w-6 h-6 text-blue-600" />
               <h2 className="text-xl font-semibold">Weekly Tutor Schedule</h2>
             </div>
             <button
@@ -170,11 +185,21 @@ const WeeklyTutorCalendar = () => {
             </button>
           </div>
         </CardHeader>
-        {isExpanded && (
-          <CardBody>
-            <Skeleton className="w-full h-96 rounded-lg" />
-          </CardBody>
-        )}
+        <CardBody className="py-3">
+          <div className="flex items-center gap-4">
+            <Skeleton className="w-10 h-10 rounded-full" />
+            <div className="space-y-2">
+              <Skeleton className="w-24 h-4 rounded" />
+              <Skeleton className="w-16 h-3 rounded" />
+            </div>
+            <div className="h-8 w-px bg-gray-200 mx-2" />
+            <Skeleton className="w-10 h-10 rounded-full" />
+            <div className="space-y-2">
+              <Skeleton className="w-24 h-4 rounded" />
+              <Skeleton className="w-16 h-3 rounded" />
+            </div>
+          </div>
+        </CardBody>
       </Card>
     );
   }
@@ -183,10 +208,10 @@ const WeeklyTutorCalendar = () => {
 
   return (
     <Card className="w-full">
-      <CardHeader>
+      <CardHeader className="pb-2">
         <div className="flex items-center justify-between w-full">
           <div className="flex items-center gap-2">
-            <Calendar className="w-6 h-6" />
+            <Calendar className="w-6 h-6 text-blue-600" />
             <h2 className="text-xl font-semibold">Weekly Tutor Schedule</h2>
           </div>
 
@@ -233,31 +258,58 @@ const WeeklyTutorCalendar = () => {
       </CardHeader>
 
       {!isExpanded && (
-        <CardBody className="py-4">
-          <div className="grid grid-cols-2 gap-4">
-            <div className="text-center">
-              <div className="text-lg font-semibold text-gray-900">
-                {tutors.reduce(
-                  (acc, tutor) =>
-                    acc +
-                    tutor.sessions.filter((s) => s.status === "SCHEDULED")
-                      .length,
-                  0
-                )}
+        <CardBody className="py-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-6">
+              <div className="flex items-center gap-2">
+                <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center">
+                  <span className="text-lg font-bold text-blue-600">
+                    {tutors.reduce(
+                      (acc, tutor) =>
+                        acc +
+                        tutor.sessions.filter((s) => s.status === "SCHEDULED")
+                          .length,
+                      0
+                    )}
+                  </span>
+                </div>
+                <div>
+                  <div className="text-sm font-medium text-gray-900">
+                    Upcoming Sessions
+                  </div>
+                  <div className="text-xs text-gray-500">This week</div>
+                </div>
               </div>
-              <div className="text-xs text-gray-600">Upcoming</div>
-            </div>
-            <div className="text-center">
-              <div className="text-lg font-semibold text-gray-900">
-                {
-                  tutors.filter(
-                    (tutor) =>
-                      tutor.goldBlockDays && tutor.goldBlockDays.length > 0
-                  ).length
-                }
+
+              <div className="h-8 w-px bg-gray-200" />
+
+              <div className="flex items-center gap-2">
+                <div className="w-10 h-10 rounded-full bg-green-100 flex items-center justify-center">
+                  <span className="text-lg font-bold text-green-600">
+                    {
+                      tutors.filter(
+                        (tutor) =>
+                          tutor.goldBlockDays && tutor.goldBlockDays.length > 0
+                      ).length
+                    }
+                  </span>
+                </div>
+                <div>
+                  <div className="text-sm font-medium text-gray-900">
+                    Available Tutors
+                  </div>
+                  <div className="text-xs text-gray-500">Gold Block</div>
+                </div>
               </div>
-              <div className="text-xs text-gray-600">Available</div>
             </div>
+
+            <button
+              onClick={() => setIsExpanded(true)}
+              className="text-sm text-blue-600 hover:text-blue-700 font-medium flex items-center gap-1"
+            >
+              View Calendar
+              <ChevronDown className="w-4 h-4" />
+            </button>
           </div>
         </CardBody>
       )}
