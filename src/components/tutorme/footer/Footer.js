@@ -25,13 +25,13 @@ export function Footer() {
             href="/legal/terms"
             className="text-gray-600 hover:text-gray-900 transition-colors"
           >
-            Terms
+            Terms of Service
           </Link>
           <Link
             href="/legal/privacy"
             className="text-gray-600 hover:text-gray-900 transition-colors"
           >
-            Privacy
+            Privacy Policy
           </Link>
         </div>
       </div>
