@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { ArrowRight } from "lucide-react";
+import { signIn } from "@/components/tutorme/auth/signin";
 
 export default function Home() {
   return (
@@ -13,11 +13,13 @@ export default function Home() {
           <span className="text-black">NHS</span>{" "}
           <span className="text-yellow-text">TutorMe</span>
         </h1>
-        <Link href="/auth/login">
-          <Button variant="outline" className="rounded-full px-6">
-            Sign In
-          </Button>
-        </Link>
+        <Button
+          variant="outline"
+          className="rounded-full px-6"
+          onClick={() => signIn()}
+        >
+          Sign In
+        </Button>
       </header>
 
       {/* Hero */}
@@ -32,12 +34,10 @@ export default function Home() {
             A tutoring program connecting NHS tutors with students who need
             academic support.
           </p>
-          <Link href="/auth/login">
-            <Button className="h-12 px-8 text-base">
-              Get Started
-              <ArrowRight className="ml-2 h-4 w-4" />
-            </Button>
-          </Link>
+          <Button className="h-12 px-8 text-base" onClick={() => signIn()}>
+            Get Started
+            <ArrowRight className="ml-2 h-4 w-4" />
+          </Button>
         </div>
       </section>
 
@@ -110,12 +110,10 @@ export default function Home() {
               Sign in with your school Google account.
             </p>
           </div>
-          <Link href="/auth/login">
-            <Button className="h-12 px-8 text-base">
-              Sign In
-              <ArrowRight className="ml-2 h-4 w-4" />
-            </Button>
-          </Link>
+          <Button className="h-12 px-8 text-base" onClick={() => signIn()}>
+            Sign In
+            <ArrowRight className="ml-2 h-4 w-4" />
+          </Button>
         </div>
       </section>
     </div>
