@@ -1,1 +1,1 @@
-google email
+sign in redirect
