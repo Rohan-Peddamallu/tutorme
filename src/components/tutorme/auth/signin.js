@@ -3,5 +3,5 @@
 import { signIn as authSignIn } from "@/auth";
 
 export const signIn = async () => {
-  await authSignIn("google");
+  await authSignIn("google", { redirectTo: "/auth/login" });
 };
