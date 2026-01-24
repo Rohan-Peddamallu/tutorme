@@ -25,11 +25,36 @@ function hasClassroomScopes(account) {
   const requiredScopes = [
     "classroom.courses.readonly",
     "classroom.rosters.readonly",
-    "classroom.profile.emails",
   ];
 
   const accountScopes = account.scope || "";
   return requiredScopes.every((scope) => accountScopes.includes(scope));
+}
+
+/**
+ * Construct student email from their name
+ * Format: firstname.lastname@franklinsabers.org
+ */
+function constructStudentEmail(firstName, lastName) {
+  if (!firstName || !lastName) {
+    return null;
+  }
+  
+  // Normalize: lowercase, remove special characters, trim whitespace
+  const normalizedFirst = firstName
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z]/g, "");
+  const normalizedLast = lastName
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z]/g, "");
+  
+  if (!normalizedFirst || !normalizedLast) {
+    return null;
+  }
+  
+  return `${normalizedFirst}.${normalizedLast}@franklinsabers.org`;
 }
 
 /**
@@ -192,16 +217,24 @@ export async function syncCourseStudents(userId, courseId, courseName) {
 
   for (const student of students) {
     const profile = student.profile;
-
-    // Skip if no email (shouldn't happen but just in case)
-    if (!profile.emailAddress) continue;
+    const firstName = profile.name?.givenName || "";
+    const lastName = profile.name?.familyName || "";
+    
+    // Construct email from name (firstname.lastname@franklinsabers.org)
+    const constructedEmail = constructStudentEmail(firstName, lastName);
+    
+    // Skip if we can't construct a valid email
+    if (!constructedEmail) {
+      console.log(`Skipping student - unable to construct email for: ${profile.name?.fullName || profile.id}`);
+      continue;
+    }
 
     const studentData = {
       googleId: profile.id,
-      email: profile.emailAddress,
-      firstName: profile.name?.givenName || "",
-      lastName: profile.name?.familyName || "",
-      fullName: profile.name?.fullName || profile.emailAddress,
+      email: constructedEmail,
+      firstName: firstName,
+      lastName: lastName,
+      fullName: profile.name?.fullName || `${firstName} ${lastName}`,
       photoUrl: profile.photoUrl || null,
       courseId: courseId,
       courseName: courseName,

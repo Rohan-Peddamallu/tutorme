@@ -18,11 +18,10 @@ export async function GET() {
       });
     }
 
-    // Check for required scopes
+    // Check for required scopes (no longer need classroom.profile.emails)
     const requiredScopes = [
       "classroom.courses.readonly",
       "classroom.rosters.readonly",
-      "classroom.profile.emails",
     ];
 
     const accountScopes = account.scope || "";

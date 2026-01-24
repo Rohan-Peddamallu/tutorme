@@ -46,7 +46,6 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
             "profile",
             "https://www.googleapis.com/auth/classroom.courses.readonly",
             "https://www.googleapis.com/auth/classroom.rosters.readonly",
-            "https://www.googleapis.com/auth/classroom.profile.emails",
           ].join(" "),
           access_type: "offline",
           prompt: "consent", // Force consent to get refresh token
