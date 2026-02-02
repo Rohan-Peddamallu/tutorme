@@ -15,6 +15,8 @@ import {
   BookOpen,
   GraduationCap,
   Search,
+  Trash2,
+  X,
 } from "lucide-react";
 import {
   preferredTimesOptionsNew,
@@ -38,6 +40,59 @@ import {
 } from "@nextui-org/react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+
+const splitName = (name = "") =>
+  name
+    .split(" ")
+    .map((part) => part.trim())
+    .filter(Boolean);
+
+const getFirstName = (student) =>
+  student?.firstName || splitName(student?.fullName || "")[0] || "";
+
+const getLastName = (student) => {
+  if (student?.lastName) return student.lastName;
+  const parts = splitName(student?.fullName || "");
+  return parts.length > 1 ? parts[parts.length - 1] : "";
+};
+
+const compareStudentsByName = (a, b) => {
+  const lastCompare = getLastName(a).localeCompare(getLastName(b));
+  if (lastCompare !== 0) return lastCompare;
+
+  const firstCompare = getFirstName(a).localeCompare(getFirstName(b));
+  if (firstCompare !== 0) return firstCompare;
+
+  return (a.fullName || "").localeCompare(b.fullName || "");
+};
+
+const formatStudentDisplayName = (fullName = "") => {
+  const parts = splitName(fullName);
+  if (parts.length === 0) return "Student";
+  if (parts.length === 1) return parts[0];
+  const first = parts[0];
+  const lastInitial = parts[parts.length - 1]?.[0] || "";
+  return lastInitial ? `${first} ${lastInitial}.` : first;
+};
+
+const truncateText = (text = "", maxLength = 32) => {
+  if (!text) return "";
+  if (text.length <= maxLength) return text;
+  const sliceLength = Math.max(0, maxLength - 3);
+  return `${text.slice(0, sliceLength)}...`;
+};
+
+const normalizeCourses = (courses = []) =>
+  courses
+    .map((course) => ({
+      ...course,
+      students: [...(course.students || [])].sort(compareStudentsByName),
+    }))
+    .sort((a, b) =>
+      (a.courseName || "").localeCompare(b.courseName || "", undefined, {
+        sensitivity: "base",
+      })
+    );
 
 const CreateRequest = () => {
   const router = useRouter();
@@ -91,7 +146,14 @@ const CreateRequest = () => {
     onOpen: onSuccessOpen,
     onOpenChange: onSuccessOpenChange,
   } = useDisclosure();
+  const {
+    isOpen: isDeleteModalOpen,
+    onOpen: onDeleteModalOpen,
+    onOpenChange: onDeleteModalChange,
+  } = useDisclosure();
   const [successData, setSuccessData] = useState(null);
+  const [courseToDelete, setCourseToDelete] = useState(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
 
   // Flatten subjects for dropdown
   const allSubjects = subjectsOptions.flatMap((group) =>
@@ -150,10 +212,51 @@ const CreateRequest = () => {
       const response = await fetch("/api/classroom/sync");
       if (response.ok) {
         const data = await response.json();
-        setSyncedStudents(data.studentsByCourse || []);
+        setSyncedStudents(normalizeCourses(data.studentsByCourse || []));
       }
     } catch (err) {
       console.error("Error fetching synced students:", err);
+    }
+  };
+
+  const handleDeleteModalChange = (isOpen) => {
+    if (!isOpen) {
+      setCourseToDelete(null);
+      setDeleteLoading(false);
+    }
+    onDeleteModalChange(isOpen);
+  };
+
+  const openDeleteCourseModal = (course) => {
+    setCourseToDelete(course);
+    onDeleteModalOpen();
+  };
+
+  const handleDeleteCourse = async () => {
+    if (!courseToDelete) return;
+    setDeleteLoading(true);
+    try {
+      const response = await fetch(
+        `/api/classroom/sync?courseId=${courseToDelete.courseId}`,
+        {
+          method: "DELETE",
+        }
+      );
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || "Failed to delete class");
+      }
+
+      await fetchSyncedStudents();
+      if (selectedClass === courseToDelete.courseId) {
+        setSelectedClass("all");
+      }
+      handleDeleteModalChange(false);
+    } catch (err) {
+      console.error("Error deleting class:", err);
+      setError(err.message || "Failed to delete class");
+    } finally {
+      setDeleteLoading(false);
     }
   };
 
@@ -364,10 +467,11 @@ const CreateRequest = () => {
   const uniqueClasses = syncedStudents.map((c) => ({
     id: c.courseId,
     name: c.courseName,
+    count: c.students?.length || 0,
   }));
 
   // Filter students based on selected class and search
-  const filteredStudents = syncedStudents
+  const flattenedStudents = syncedStudents
     .filter(
       (course) => selectedClass === "all" || course.courseId === selectedClass
     )
@@ -377,13 +481,16 @@ const CreateRequest = () => {
         courseName: course.courseName,
         courseId: course.courseId,
       }))
-    )
-    .filter(
-      (student) =>
-        searchQuery === "" ||
-        student.fullName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        student.email.toLowerCase().includes(searchQuery.toLowerCase())
     );
+
+  const filteredStudents = flattenedStudents.filter(
+    (student) =>
+      searchQuery === "" ||
+      student.fullName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      student.email.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
+  const sortedStudents = filteredStudents.slice().sort(compareStudentsByName);
 
   // Get status badge for a student
   const getStudentStatus = (studentEmail) => {
@@ -578,6 +685,56 @@ const CreateRequest = () => {
         </div>
       )}
 
+      {syncedStudents.length > 0 && (
+        <div className="mb-6">
+          <div className="flex flex-col gap-1 mb-3">
+            <p className="text-sm font-semibold text-gray-900">
+              Synced Classes
+            </p>
+            <p className="text-xs text-gray-500">
+              Hover to reveal the delete button. Removing a class only clears it
+              from TutorMe and can be re-imported anytime.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            {syncedStudents.map((course) => (
+              <div
+                key={course.courseId}
+                className={cn(
+                  "group relative flex min-w-[220px] flex-1 items-center gap-3 rounded-2xl border px-4 py-3 transition",
+                  selectedClass === course.courseId
+                    ? "border-primary bg-primary-50"
+                    : "border-gray-200 bg-gray-50 hover:border-red-200 hover:bg-red-50"
+                )}
+              >
+                <div className="min-w-0 flex-1">
+                  <p
+                    className="font-medium text-gray-900 truncate"
+                    title={course.courseName}
+                  >
+                    {truncateText(course.courseName || "Untitled Class", 26)}
+                  </p>
+                  <p className="text-xs text-gray-500">
+                    {course.students?.length || 0}{" "}
+                    {(course.students?.length || 0) === 1
+                      ? "student"
+                      : "students"}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => openDeleteCourseModal(course)}
+                  className="rounded-full p-1 text-gray-400 transition hover:text-red-600 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
+                  aria-label={`Delete ${course.courseName || "class"}`}
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Filters */}
       {syncedStudents.length > 0 && (
         <div className="flex flex-wrap gap-4 mb-6">
@@ -601,11 +758,11 @@ const CreateRequest = () => {
               All Classes
             </SelectItem>
             {uniqueClasses.map((cls) => (
-              <SelectItem key={cls.id} value={cls.id}>
-                {cls.name}
-              </SelectItem>
-            ))}
-          </Select>
+            <SelectItem key={cls.id} value={cls.id}>
+              {truncateText(cls.name || "Untitled Class", 32)} ({cls.count})
+            </SelectItem>
+          ))}
+        </Select>
         </div>
       )}
 
@@ -648,7 +805,7 @@ const CreateRequest = () => {
                 </tr>
               </thead>
               <tbody className="divide-y">
-                {filteredStudents.map((student) => {
+                {sortedStudents.map((student) => {
                   const existingRequest = getStudentStatus(student.email);
                   const isExpanded = expandedStudent === student.id;
 
@@ -672,7 +829,7 @@ const CreateRequest = () => {
               </tbody>
             </table>
           </div>
-          {filteredStudents.length === 0 && (
+          {sortedStudents.length === 0 && (
             <div className="text-center py-8 text-gray-500">
               No students match your search
             </div>
@@ -803,6 +960,56 @@ const CreateRequest = () => {
         </ModalContent>
       </Modal>
 
+      {/* Delete Class Modal */}
+      <Modal
+        isOpen={isDeleteModalOpen}
+        onOpenChange={handleDeleteModalChange}
+        placement="center"
+      >
+        <ModalContent>
+          {(onClose) => (
+            <>
+              <ModalHeader className="flex items-center gap-2 text-red-600">
+                <Trash2 className="h-5 w-5" />
+                Remove Class
+              </ModalHeader>
+              <ModalBody>
+                <p className="text-sm text-gray-700">
+                  Are you sure you want to remove{" "}
+                  <span className="font-semibold">
+                    {courseToDelete?.courseName || "this class"}
+                  </span>{" "}
+                  from your synced list?
+                </p>
+                <p className="text-xs text-gray-500">
+                  This only deletes the roster stored in TutorMe. You can
+                  re-import it from Google Classroom whenever you need.
+                </p>
+              </ModalBody>
+              <ModalFooter>
+                <NextUIButton
+                  variant="light"
+                  onPress={() => {
+                    handleDeleteModalChange(false);
+                    onClose();
+                  }}
+                  isDisabled={deleteLoading}
+                >
+                  Cancel
+                </NextUIButton>
+                <NextUIButton
+                  color="danger"
+                  onPress={handleDeleteCourse}
+                  isLoading={deleteLoading}
+                >
+                  Delete Class
+                </NextUIButton>
+              </ModalFooter>
+            </>
+          )}
+        </ModalContent>
+      </Modal>
+
       {/* Success Modal */}
       <Modal isOpen={isSuccessOpen} onOpenChange={onSuccessOpenChange}>
         <ModalContent>
@@ -857,6 +1064,14 @@ const StudentRow = ({
   const [selectedSubject, setSelectedSubject] = useState("");
   const [selectedTutor, setSelectedTutor] = useState("");
   const [selectedType, setSelectedType] = useState("long-term");
+  const displayName = formatStudentDisplayName(student.fullName);
+  const avatarInitial =
+    (
+      student.firstName ||
+      student.fullName ||
+      student.email ||
+      "Student"
+    )[0]?.toUpperCase() || "?";
 
   // Filter subjects based on teacher's classes
   const filteredSubjects =
@@ -876,23 +1091,28 @@ const StudentRow = ({
 
   return (
     <>
-      <tr className="hover:bg-gray-50">
+      <tr className="transition hover:bg-gray-50">
         <td className="px-6 py-4">
           <div className="flex items-center gap-3">
             {student.photoUrl ? (
               <img
                 src={student.photoUrl}
-                alt=""
-                className="w-10 h-10 rounded-full"
+                alt={`${student.fullName || "Student"} profile`}
+                className="h-10 w-10 rounded-full border border-gray-200 object-cover"
+                referrerPolicy="no-referrer"
               />
             ) : (
-              <div className="w-10 h-10 rounded-full bg-gray-200 flex items-center justify-center text-gray-500 font-medium">
-                {student.firstName?.[0] || "?"}
+              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-200 text-sm font-medium text-gray-600">
+                {avatarInitial}
               </div>
             )}
             <div>
-              <p className="font-medium text-gray-900">{student.fullName}</p>
-              <p className="text-sm text-gray-500">{student.email}</p>
+              <p
+                className="font-medium text-gray-900"
+                title={student.fullName || "Student"}
+              >
+                {displayName}
+              </p>
             </div>
           </div>
         </td>

@@ -1,30 +1,60 @@
 import { z } from "zod";
 
-export const createTutorRequestSchema = z.object({
-  studentFirstName: z
-    .string({
-      required_error: "First name is required",
-    })
-    .min(1, "First name is required"),
-  studentLastName: z
-    .string({
-      required_error: "Last name is required",
-    })
-    .min(1, "Last name is required"),
-  studentEmail: z.string({
-    required_error: "Email address is required",
-  }),
-  subject: z
-    .string({
-      required_error: "Subject is required",
-    })
-    .min(1, "Subject is required"),
+export const createTutorRequestSchema = z
+  .object({
+    // Either `studentName` (single string) or first+last pair must be provided.
+    studentName: z
+      .string({
+        required_error: "Student name is required",
+      })
+      .trim()
+      .min(1, "Student name is required")
+      .optional(),
+    studentFirstName: z
+      .string({
+        required_error: "First name is required",
+      })
+      .trim()
+      .min(1, "First name is required")
+      .optional(),
+    studentLastName: z
+      .string({
+        required_error: "Last name is required",
+      })
+      .trim()
+      .min(1, "Last name is required")
+      .optional(),
+    studentEmail: z
+      .string({
+        required_error: "Email address is required",
+      })
+      .email({ message: "Please provide a valid email" }),
+    subject: z
+      .string({
+        required_error: "Subject is required",
+      })
+      .min(1, "Subject is required"),
 
-  // Preferred times including after school
-  preferredTimes: z.array(z.string()).optional(),
-  description: z.string().optional(),
-  tutorType: z.enum(["drop", "long-term"]).optional(),
-});
+    // Preferred times including after school
+    preferredTimes: z.array(z.string()).optional(),
+    description: z.string().optional(),
+    tutorType: z.enum(["drop", "long-term"]).optional(),
+  })
+  .refine(
+    (data) => {
+      if (data.studentName && data.studentName.trim().length > 0) {
+        return true;
+      }
+      return (
+        Boolean(data.studentFirstName && data.studentFirstName.trim()) &&
+        Boolean(data.studentLastName && data.studentLastName.trim())
+      );
+    },
+    {
+      message: "Provide either studentName or both studentFirstName and studentLastName",
+      path: ["studentName"],
+    }
+  );
 
 export const createTutorSchema = z.object({
   studentsName: z

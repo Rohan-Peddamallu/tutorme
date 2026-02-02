@@ -120,3 +120,59 @@ export async function GET(req) {
     );
   }
 }
+
+export async function DELETE(req) {
+  const response = await getBackendPermission("teacher");
+  if (!response.isValid) return response.error;
+  const user = response.user;
+
+  try {
+    const teacher = await prisma.teacher.findUnique({
+      where: { userId: user.id },
+    });
+
+    if (!teacher) {
+      return NextResponse.json(
+        { error: "Teacher record not found" },
+        { status: 404 }
+      );
+    }
+
+    const { searchParams } = new URL(req.url);
+    let courseId = searchParams.get("courseId");
+
+    if (!courseId) {
+      try {
+        const body = await req.json();
+        courseId = body?.courseId || null;
+      } catch (error) {
+        courseId = null;
+      }
+    }
+
+    if (!courseId) {
+      return NextResponse.json(
+        { error: "courseId is required to delete a class" },
+        { status: 400 }
+      );
+    }
+
+    const deleted = await prisma.classroomStudent.deleteMany({
+      where: {
+        teacherId: teacher.id,
+        courseId,
+      },
+    });
+
+    return NextResponse.json({
+      message: "Class deleted successfully",
+      removedStudents: deleted.count,
+    });
+  } catch (error) {
+    console.error("Error deleting class:", error);
+    return NextResponse.json(
+      { error: error.message || "Failed to delete class" },
+      { status: 500 }
+    );
+  }
+}
