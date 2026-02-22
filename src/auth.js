@@ -25,7 +25,9 @@ const studentsEmailList = [
 function getUserRole(email) {
   if (adminEmailList.includes(email)) return "admin";
   if (email.endsWith("franklin.k12.wi.us")) return "teacher";
-  if (studentsEmailList.includes(email)) return "student";
+  // All franklinsabers.org emails default to student;
+  // the signIn event will upgrade to "tutor" if they're in the Tutor table
+  if (email.endsWith("@franklinsabers.org")) return "student";
 
   return "unauthorized";
 }
@@ -114,7 +116,22 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
           where: { email: user.email },
         });
 
-        const determinedRole = getUserRole(user.email);
+        let determinedRole = getUserRole(user.email);
+
+        // For franklinsabers.org emails (defaulted to "student"), check if
+        // they're actually a tutor — tutors take priority over students.
+        if (
+          determinedRole === "student" ||
+          determinedRole === "unauthorized"
+        ) {
+          const tutorRecord = await prisma.tutor.findUnique({
+            where: { email: user.email },
+          });
+          if (tutorRecord) {
+            determinedRole = "tutor";
+            console.log("Detected tutor role for user:", user.email);
+          }
+        }
 
         // Update role if it's different or user is new
         if (

@@ -47,6 +47,7 @@ export function TeacherNavbarClient({ user }) {
   const menuItems = [
     { label: "Dashboard", link: "/teacher/tutor-requests" },
     { label: "Create a Request", link: "/teacher/request/create" },
+    { label: "Tutor Pairings", link: "/teacher/tutor-pairings" },
   ];
 
   const form = useForm({

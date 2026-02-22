@@ -35,6 +35,13 @@ export async function getBackendPermission(app = "") {
           isValid: false,
           error: NextResponse.json({ error: "Unauthorized - Student only" }, { status: 401 }),
         };
+  } else if (app === "tutor") {
+    return user?.role && ["tutor", "admin"].includes(user.role)
+      ? { isValid: true, user: user }
+      : {
+          isValid: false,
+          error: NextResponse.json({ error: "Unauthorized - Tutor only" }, { status: 401 }),
+        };
   } else {
     return {
       isValid: true,
@@ -76,6 +83,13 @@ export async function getFrontendPermission(app = "") {
           isValid: false,
           error: redirect("/unauthorized"),
         };
+  } else if (app === "tutor") {
+    return user?.role && ["tutor", "admin"].includes(user.role)
+      ? { isValid: true, user: user }
+      : {
+          isValid: false,
+          error: redirect("/unauthorized"),
+        };
   } else {
     return {
       isValid: true,
@@ -94,7 +108,9 @@ export function getApp(user) {
   } else if (user.role === "teacher") {
     return "/teacher/tutor-requests";
   } else if (user.role === "student") {
-    return "/student/tutor-requests";
+    return "/student/dashboard";
+  } else if (user.role === "tutor") {
+    return "/tutor/dashboard";
   } else {
     return "/unauthorized";
   }

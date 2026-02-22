@@ -1,5 +1,6 @@
 import React from "react";
-import { PlainNavbar } from "@/components/tutorme/home/nav/plainNavbar";
+import { StudentNavbar } from "@/components/tutorme/home/nav/studentNavbar";
+import Footer from "@/components/tutorme/footer/Footer";
 import { getFrontendPermission } from "@/lib/auth/roles";
 
 async function Layout({ children }) {
@@ -8,9 +9,10 @@ async function Layout({ children }) {
   const user = response.user;
 
   return (
-    <div>
-      <PlainNavbar />
-      {children}
+    <div className="min-h-screen flex flex-col">
+      <StudentNavbar user={user} />
+      <main className="flex-1">{children}</main>
+      <Footer />
     </div>
   );
 }

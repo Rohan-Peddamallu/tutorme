@@ -16,7 +16,7 @@ import {
   GraduationCap,
   Search,
   Trash2,
-  X,
+  MoreVertical,
 } from "lucide-react";
 import {
   preferredTimesOptionsNew,
@@ -37,6 +37,10 @@ import {
   Select,
   SelectItem,
   Input,
+  Dropdown,
+  DropdownTrigger,
+  DropdownMenu,
+  DropdownItem,
 } from "@nextui-org/react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -692,45 +696,78 @@ const CreateRequest = () => {
               Synced Classes
             </p>
             <p className="text-xs text-gray-500">
-              Hover to reveal the delete button. Removing a class only clears it
-              from TutorMe and can be re-imported anytime.
+              Click a class to filter students. Use the menu to manage classes.
+              Removing a class only clears it from TutorMe and can be
+              re-imported anytime.
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
-            {syncedStudents.map((course) => (
-              <div
-                key={course.courseId}
-                className={cn(
-                  "group relative flex min-w-[220px] flex-1 items-center gap-3 rounded-2xl border px-4 py-3 transition",
-                  selectedClass === course.courseId
-                    ? "border-primary bg-primary-50"
-                    : "border-gray-200 bg-gray-50 hover:border-red-200 hover:bg-red-50"
-                )}
-              >
-                <div className="min-w-0 flex-1">
-                  <p
-                    className="font-medium text-gray-900 truncate"
-                    title={course.courseName}
-                  >
-                    {truncateText(course.courseName || "Untitled Class", 26)}
-                  </p>
-                  <p className="text-xs text-gray-500">
-                    {course.students?.length || 0}{" "}
-                    {(course.students?.length || 0) === 1
-                      ? "student"
-                      : "students"}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => openDeleteCourseModal(course)}
-                  className="rounded-full p-1 text-gray-400 transition hover:text-red-600 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
-                  aria-label={`Delete ${course.courseName || "class"}`}
+            {syncedStudents.map((course) => {
+              const isSelected = selectedClass === course.courseId;
+              return (
+                <div
+                  key={course.courseId}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() =>
+                    setSelectedClass(isSelected ? "all" : course.courseId)
+                  }
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ")
+                      setSelectedClass(isSelected ? "all" : course.courseId);
+                  }}
+                  className={cn(
+                    "group relative flex min-w-[220px] flex-1 items-center gap-3 rounded-2xl border px-4 py-3 transition cursor-pointer select-none",
+                    isSelected
+                      ? "border-primary bg-primary-50 ring-1 ring-primary"
+                      : "border-gray-200 bg-gray-50 hover:border-gray-300 hover:bg-white"
+                  )}
                 >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-            ))}
+                  <div className="min-w-0 flex-1">
+                    <p
+                      className="font-medium text-gray-900 truncate"
+                      title={course.courseName}
+                    >
+                      {truncateText(course.courseName || "Untitled Class", 26)}
+                    </p>
+                    <p className="text-xs text-gray-500">
+                      {course.students?.length || 0}{" "}
+                      {(course.students?.length || 0) === 1
+                        ? "student"
+                        : "students"}
+                    </p>
+                  </div>
+                  {/* Kebab menu */}
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity"
+                  >
+                    <Dropdown placement="bottom-end">
+                      <DropdownTrigger>
+                        <button
+                          type="button"
+                          className="rounded-full p-1 text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                          aria-label={`Options for ${course.courseName || "class"}`}
+                        >
+                          <MoreVertical className="h-4 w-4" />
+                        </button>
+                      </DropdownTrigger>
+                      <DropdownMenu aria-label="Class actions">
+                        <DropdownItem
+                          key="delete"
+                          className="text-danger"
+                          color="danger"
+                          startContent={<Trash2 className="h-4 w-4" />}
+                          onPress={() => openDeleteCourseModal(course)}
+                        >
+                          Delete Class
+                        </DropdownItem>
+                      </DropdownMenu>
+                    </Dropdown>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       )}
@@ -751,18 +788,22 @@ const CreateRequest = () => {
           <Select
             label="Filter by Class"
             className="w-64"
-            selectedKeys={[selectedClass]}
-            onSelectionChange={(keys) => setSelectedClass(Array.from(keys)[0])}
+            selectedKeys={new Set([selectedClass])}
+            disallowEmptySelection
+            onSelectionChange={(keys) => {
+              const val = Array.from(keys)[0];
+              if (val) setSelectedClass(val);
+            }}
           >
             <SelectItem key="all" value="all">
               All Classes
             </SelectItem>
             {uniqueClasses.map((cls) => (
-            <SelectItem key={cls.id} value={cls.id}>
-              {truncateText(cls.name || "Untitled Class", 32)} ({cls.count})
-            </SelectItem>
-          ))}
-        </Select>
+              <SelectItem key={cls.id} value={cls.id}>
+                {truncateText(cls.name || "Untitled Class", 32)} ({cls.count})
+              </SelectItem>
+            ))}
+          </Select>
         </div>
       )}
 
@@ -1154,9 +1195,11 @@ const StudentRow = ({
                 placeholder="Subject"
                 className="w-32"
                 selectedKeys={selectedSubject ? [selectedSubject] : []}
-                onSelectionChange={(keys) =>
-                  setSelectedSubject(Array.from(keys)[0] || "")
-                }
+                onSelectionChange={(keys) => {
+                  const val = Array.from(keys)[0] || "";
+                  setSelectedSubject(val);
+                  if (!val) setSelectedTutor("");
+                }}
               >
                 {filteredSubjects.map((s) => (
                   <SelectItem key={s.value} value={s.value}>
@@ -1166,8 +1209,9 @@ const StudentRow = ({
               </Select>
               <Select
                 size="sm"
-                placeholder="Tutor (auto)"
-                className="w-36"
+                placeholder={selectedSubject ? "Tutor (auto)" : "Pick subject first"}
+                className="w-40"
+                isDisabled={!selectedSubject}
                 selectedKeys={selectedTutor ? [selectedTutor] : []}
                 onSelectionChange={(keys) =>
                   setSelectedTutor(Array.from(keys)[0] || "")
