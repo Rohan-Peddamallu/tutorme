@@ -17,6 +17,7 @@ import {
   Search,
   Trash2,
   MoreVertical,
+  ArrowUpDown,
 } from "lucide-react";
 import {
   preferredTimesOptionsNew,
@@ -95,7 +96,7 @@ const normalizeCourses = (courses = []) =>
     .sort((a, b) =>
       (a.courseName || "").localeCompare(b.courseName || "", undefined, {
         sensitivity: "base",
-      })
+      }),
     );
 
 const CreateRequest = () => {
@@ -126,6 +127,8 @@ const CreateRequest = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [showManualEntry, setShowManualEntry] = useState(false);
   const [expandedStudent, setExpandedStudent] = useState(null);
+  const [sortField, setSortField] = useState("name"); // "name" | "status"
+  const [sortDirection, setSortDirection] = useState("asc"); // "asc" | "desc"
 
   // Manual entry state
   const [manualStudent, setManualStudent] = useState({
@@ -161,7 +164,7 @@ const CreateRequest = () => {
 
   // Flatten subjects for dropdown
   const allSubjects = subjectsOptions.flatMap((group) =>
-    group.options.map((opt) => ({ value: opt.value, label: opt.label }))
+    group.options.map((opt) => ({ value: opt.value, label: opt.label })),
   );
 
   useEffect(() => {
@@ -244,7 +247,7 @@ const CreateRequest = () => {
         `/api/classroom/sync?courseId=${courseToDelete.courseId}`,
         {
           method: "DELETE",
-        }
+        },
       );
       const data = await response.json();
       if (!response.ok) {
@@ -348,7 +351,7 @@ const CreateRequest = () => {
     student,
     subject,
     tutorId,
-    tutorType = "long-term"
+    tutorType = "long-term",
   ) => {
     setLoading(true);
     setError("");
@@ -477,24 +480,31 @@ const CreateRequest = () => {
   // Filter students based on selected class and search
   const flattenedStudents = syncedStudents
     .filter(
-      (course) => selectedClass === "all" || course.courseId === selectedClass
+      (course) => selectedClass === "all" || course.courseId === selectedClass,
     )
     .flatMap((course) =>
       course.students.map((student) => ({
         ...student,
         courseName: course.courseName,
         courseId: course.courseId,
-      }))
+      })),
     );
 
   const filteredStudents = flattenedStudents.filter(
     (student) =>
       searchQuery === "" ||
       student.fullName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      student.email.toLowerCase().includes(searchQuery.toLowerCase())
+      student.email.toLowerCase().includes(searchQuery.toLowerCase()),
   );
 
-  const sortedStudents = filteredStudents.slice().sort(compareStudentsByName);
+  const toggleSort = (field) => {
+    if (sortField === field) {
+      setSortDirection((d) => (d === "asc" ? "desc" : "asc"));
+    } else {
+      setSortField(field);
+      setSortDirection("asc");
+    }
+  };
 
   // Get status badge for a student
   const getStudentStatus = (studentEmail) => {
@@ -506,6 +516,26 @@ const CreateRequest = () => {
 
     return activeRequest;
   };
+
+  const getStatusOrder = (email) => {
+    const req = getStudentStatus(email);
+    if (!req) return 0; // No Request
+    if (req.status === "PENDING") return 1;
+    if (req.status === "MATCHED") return 2;
+    if (req.status === "CONFIRMED") return 3;
+    return 1;
+  };
+
+  const sortedStudents = filteredStudents.slice().sort((a, b) => {
+    const dir = sortDirection === "asc" ? 1 : -1;
+    if (sortField === "status") {
+      const diff = getStatusOrder(a.email) - getStatusOrder(b.email);
+      if (diff !== 0) return diff * dir;
+      return compareStudentsByName(a, b);
+    }
+    // default: sort by name
+    return compareStudentsByName(a, b) * dir;
+  });
 
   if (pageLoading) {
     return (
@@ -717,10 +747,10 @@ const CreateRequest = () => {
                       setSelectedClass(isSelected ? "all" : course.courseId);
                   }}
                   className={cn(
-                    "group relative flex min-w-[220px] flex-1 items-center gap-3 rounded-2xl border px-4 py-3 transition cursor-pointer select-none",
+                    "group relative flex w-[200px] items-center gap-3 rounded-2xl border px-4 py-3 transition cursor-pointer select-none",
                     isSelected
                       ? "border-primary bg-primary-50 ring-1 ring-primary"
-                      : "border-gray-200 bg-gray-50 hover:border-gray-300 hover:bg-white"
+                      : "border-gray-200 bg-gray-50 hover:border-gray-300 hover:bg-white",
                   )}
                 >
                   <div className="min-w-0 flex-1">
@@ -772,7 +802,7 @@ const CreateRequest = () => {
         </div>
       )}
 
-      {/* Filters */}
+      {/* Search */}
       {syncedStudents.length > 0 && (
         <div className="flex flex-wrap gap-4 mb-6">
           <div className="flex-1 min-w-[200px] max-w-md">
@@ -785,25 +815,6 @@ const CreateRequest = () => {
               onClear={() => setSearchQuery("")}
             />
           </div>
-          <Select
-            label="Filter by Class"
-            className="w-64"
-            selectedKeys={new Set([selectedClass])}
-            disallowEmptySelection
-            onSelectionChange={(keys) => {
-              const val = Array.from(keys)[0];
-              if (val) setSelectedClass(val);
-            }}
-          >
-            <SelectItem key="all" value="all">
-              All Classes
-            </SelectItem>
-            {uniqueClasses.map((cls) => (
-              <SelectItem key={cls.id} value={cls.id}>
-                {truncateText(cls.name || "Untitled Class", 32)} ({cls.count})
-              </SelectItem>
-            ))}
-          </Select>
         </div>
       )}
 
@@ -828,16 +839,42 @@ const CreateRequest = () => {
             <table className="w-full">
               <thead className="bg-gray-50 border-b">
                 <tr>
-                  <th className="text-left px-6 py-4 text-sm font-semibold text-gray-600">
-                    Student
+                  <th
+                    className="text-left px-6 py-4 text-sm font-semibold text-gray-600 cursor-pointer select-none hover:text-gray-900 transition-colors"
+                    onClick={() => toggleSort("name")}
+                  >
+                    <span className="inline-flex items-center gap-1">
+                      Student
+                      <ArrowUpDown
+                        className={cn(
+                          "h-3.5 w-3.5",
+                          sortField === "name"
+                            ? "text-gray-900"
+                            : "text-gray-400",
+                        )}
+                      />
+                    </span>
                   </th>
                   <th className="text-left px-6 py-4 text-sm font-semibold text-gray-600">
                     Class
                   </th>
-                  <th className="text-left px-6 py-4 text-sm font-semibold text-gray-600">
-                    Status
+                  <th
+                    className="text-left px-6 py-4 text-sm font-semibold text-gray-600 cursor-pointer select-none hover:text-gray-900 transition-colors"
+                    onClick={() => toggleSort("status")}
+                  >
+                    <span className="inline-flex items-center gap-1">
+                      Status
+                      <ArrowUpDown
+                        className={cn(
+                          "h-3.5 w-3.5",
+                          sortField === "status"
+                            ? "text-gray-900"
+                            : "text-gray-400",
+                        )}
+                      />
+                    </span>
                   </th>
-                  <th className="text-left px-6 py-4 text-sm font-semibold text-gray-600">
+                  <th className="text-left px-4 py-4 text-sm font-semibold text-gray-600 whitespace-nowrap">
                     Assign Tutor
                   </th>
                   <th className="text-right px-6 py-4 text-sm font-semibold text-gray-600">
@@ -959,7 +996,7 @@ const CreateRequest = () => {
                             "inline-flex w-full max-w-full",
                             "hover:bg-gray-100 items-center justify-start",
                             "cursor-pointer rounded-lg gap-2 p-4 border",
-                            "data-[selected=true]:border-primary data-[selected=true]:bg-primary-50"
+                            "data-[selected=true]:border-primary data-[selected=true]:bg-primary-50",
                           ),
                           label: "w-full",
                         }}
@@ -1107,12 +1144,10 @@ const StudentRow = ({
   const [selectedType, setSelectedType] = useState("long-term");
   const displayName = formatStudentDisplayName(student.fullName);
   const avatarInitial =
-    (
-      student.firstName ||
+    (student.firstName ||
       student.fullName ||
       student.email ||
-      "Student"
-    )[0]?.toUpperCase() || "?";
+      "Student")[0]?.toUpperCase() || "?";
 
   // Filter subjects based on teacher's classes
   const filteredSubjects =
@@ -1169,8 +1204,8 @@ const StudentRow = ({
                   existingRequest.status === "CONFIRMED"
                     ? "success"
                     : existingRequest.status === "MATCHED"
-                    ? "primary"
-                    : "warning"
+                      ? "primary"
+                      : "warning"
                 }
                 variant="flat"
               >
@@ -1187,13 +1222,14 @@ const StudentRow = ({
             </Chip>
           )}
         </td>
-        <td className="px-6 py-4">
+        <td className="px-4 py-4">
           {!existingRequest && (
             <div className="flex gap-2 items-center">
               <Select
                 size="sm"
                 placeholder="Subject"
-                className="w-32"
+                className="w-28 text-xs"
+                classNames={{ value: "text-xs", trigger: "min-h-8 h-8" }}
                 selectedKeys={selectedSubject ? [selectedSubject] : []}
                 onSelectionChange={(keys) => {
                   const val = Array.from(keys)[0] || "";
@@ -1202,15 +1238,16 @@ const StudentRow = ({
                 }}
               >
                 {filteredSubjects.map((s) => (
-                  <SelectItem key={s.value} value={s.value}>
+                  <SelectItem key={s.value} value={s.value} className="text-xs">
                     {s.label}
                   </SelectItem>
                 ))}
               </Select>
               <Select
                 size="sm"
-                placeholder={selectedSubject ? "Tutor (auto)" : "Pick subject first"}
-                className="w-40"
+                placeholder={selectedSubject ? "Auto" : "Pick subject"}
+                className="w-32 text-xs"
+                classNames={{ value: "text-xs", trigger: "min-h-8 h-8" }}
                 isDisabled={!selectedSubject}
                 selectedKeys={selectedTutor ? [selectedTutor] : []}
                 onSelectionChange={(keys) =>
@@ -1218,7 +1255,7 @@ const StudentRow = ({
                 }
               >
                 {filteredTutors.map((t) => (
-                  <SelectItem key={t.id} value={t.id}>
+                  <SelectItem key={t.id} value={t.id} className="text-xs">
                     {t.name}
                   </SelectItem>
                 ))}
@@ -1231,6 +1268,7 @@ const StudentRow = ({
             <NextUIButton
               size="sm"
               color="primary"
+              className="whitespace-nowrap text-xs px-3"
               isDisabled={!selectedSubject || loading}
               isLoading={loading}
               onClick={handleSubmit}
