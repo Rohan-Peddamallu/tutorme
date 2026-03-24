@@ -318,7 +318,7 @@ const TeacherTutorRequests = () => {
                 size="sm"
                 className={cn(
                   getSubjectColor(request.subject),
-                  "flex items-center gap-1 px-2"
+                  "flex items-center gap-1 px-2 max-w-none whitespace-nowrap"
                 )}
                 endContent={getSubjectIcon(request.subject)}
               >
@@ -499,16 +499,33 @@ const TeacherTutorRequests = () => {
               {/* Subject Filter and Search */}
               <div className="w-full justify-center items-start flex flex-row gap-4">
                 <ReactSelect
-                  className="w-[15%] h-10 basic-multi-select"
+                  className="min-w-[220px] w-auto max-w-[320px] h-10 basic-multi-select"
                   options={subjectsOptions}
                   classNamePrefix="select"
                   placeholder={
                     <div className="flex items-center">
                       <IoFilter className="mr-2" />
-                      <span>Filter</span>
+                      <span>Filter by Subject</span>
                     </div>
                   }
-                  styles={customStyles}
+                  styles={{
+                    ...customStyles,
+                    control: (provided) => ({
+                      ...provided,
+                      minHeight: "42px",
+                      minWidth: "220px",
+                    }),
+                    singleValue: (provided) => ({
+                      ...provided,
+                      overflow: "visible",
+                      whiteSpace: "nowrap",
+                    }),
+                    menu: (provided) => ({
+                      ...provided,
+                      minWidth: "280px",
+                      zIndex: 9999,
+                    }),
+                  }}
                   formatOptionLabel={formatOptionLabel}
                   isClearable={true}
                   onChange={(option) => setSelectedSubjects(option)}
@@ -561,7 +578,7 @@ const TeacherTutorRequests = () => {
                             size="md"
                             className={cn(
                               getSubjectColor(request.subject),
-                              "flex items-center gap-1 px-2 mt-1"
+                              "flex items-center gap-1 px-2 mt-1 max-w-none whitespace-nowrap"
                             )}
                             endContent={getSubjectIcon(request.subject)}
                           >
